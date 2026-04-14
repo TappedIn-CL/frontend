@@ -45,6 +45,29 @@ npm run lint
 
 ## Backend Integration
 
-The frontend should call the backend API at `http://localhost:8000` while developing locally.
+The frontend calls the backend API at `http://localhost:8000` (configured in `src/api.ts`).
 
 Because this is a cross-origin setup (`5173` -> `8000`), backend CORS must allow the frontend origin.
+
+## Current App Behavior
+
+The current UI is a simple signup form:
+
+- collects `username` and `password`
+- sends `POST /users/` to the backend
+- displays success or error message based on API response
+
+## Local Full-Stack Run
+
+Start backend first (from `backend`):
+
+```bash
+source venv/bin/activate
+uvicorn app.main:app --reload
+```
+
+Then start frontend (from `frontend`):
+
+```bash
+npm run dev
+```

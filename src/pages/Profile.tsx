@@ -186,7 +186,7 @@ function SidebarItem({
   return (
     <button
       onClick={onClick}
-      className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition text-left ${
+      className={`flex cursor-pointer items-center gap-3 px-3 py-2 rounded-lg text-sm transition text-left ${
         active
           ? 'bg-gray-900 text-white'
           : 'text-gray-700 hover:bg-gray-100'
@@ -467,7 +467,7 @@ function SettingRow({
         <div className="text-gray-500">{label}</div>
         <div className="text-gray-900 font-medium">{value}</div>
       </div>
-      <button className="text-sm text-gray-700 rounded-lg border border-gray-200 px-3 py-1.5 hover:bg-gray-50">
+      <button className="cursor-pointer rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
         {actionLabel}
       </button>
     </div>

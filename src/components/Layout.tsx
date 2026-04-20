@@ -2,7 +2,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom'
 
 function Layout() {
   const location = useLocation()
-  const hideChromeRoutes = ['/', '/login', '/register']
+  const hideChromeRoutes = ['/login']
   const hideChrome = hideChromeRoutes.includes(location.pathname)
 
   if (hideChrome) {
@@ -17,7 +17,7 @@ function Layout() {
     <div className="min-h-screen flex flex-col bg-white text-gray-900">
       <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/90 backdrop-blur">
         <div className="mx-auto max-w-7xl flex items-center justify-between px-6 py-4">
-          <Link to="/home" className="text-xl font-semibold tracking-tight">
+          <Link to="/" className="text-xl font-semibold tracking-tight">
             TappedIn
           </Link>
 

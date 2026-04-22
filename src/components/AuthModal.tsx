@@ -1,4 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
+import { login } from '../features/auth/login'
+import { register } from '../features/auth/register'
+import { signInWithGoogle } from '../features/auth/googleAuth'
 
 type AuthView = 'main' | 'email-login' | 'email-signup'
 
@@ -22,22 +25,19 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
   const [view, setView] = useState<AuthView>('main')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [name, setName] = useState('')
   const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const overlayRef = useRef<HTMLDivElement>(null)
 
-  // Reset to main when modal opens
   useEffect(() => {
     if (open) {
       setView('main')
       setEmail('')
       setPassword('')
-      setName('')
       setError('')
     }
   }, [open])
 
-  // Close on Escape
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -46,7 +46,6 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
     return () => document.removeEventListener('keydown', handleKey)
   }, [open, onClose])
 
-  // Lock body scroll
   useEffect(() => {
     if (open) document.body.style.overflow = 'hidden'
     else document.body.style.overflow = ''
@@ -55,24 +54,39 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
 
   if (!open) return null
 
-  const handleGoogleAuth = () => {
-    // Placeholder — wire up your Google OAuth provider here
-    alert('Google OAuth: wire up your provider (Firebase, Supabase, Auth0, etc.)')
+  const handleGoogleAuth = async () => {
+    setError('')
+    try {
+      await signInWithGoogle()
+      // Supabase redirects away — no need to close manually
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Google sign-in failed.')
+    }
   }
 
-  const handleEmailSubmit = (e: React.FormEvent) => {
+  const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
     if (!email || !password) {
       setError('Please fill in all fields.')
       return
     }
-    if (view === 'email-signup' && !name) {
-      setError('Please enter your name.')
-      return
+    setIsSubmitting(true)
+    try {
+      if (view === 'email-login') {
+        await login(email, password)
+      } else {
+        await register(email, password)
+        setError('Account created — check your inbox to confirm before signing in.')
+        setIsSubmitting(false)
+        return
+      }
+      onClose()
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Something went wrong.')
+    } finally {
+      setIsSubmitting(false)
     }
-    // Placeholder — wire up your auth backend here
-    alert(`${view === 'email-login' ? 'Login' : 'Sign up'} with: ${email}`)
   }
 
   const handleOverlayClick = (e: React.MouseEvent) => {
@@ -90,7 +104,6 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
         className="relative w-full max-w-md rounded-3xl bg-white shadow-2xl"
         style={{ animation: 'slideUp 0.2s ease' }}
       >
-        {/* Close button */}
         <button
           onClick={onClose}
           className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
@@ -102,7 +115,6 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
         </button>
 
         <div className="px-8 pb-8 pt-6">
-          {/* Header */}
           <div className="mb-6 border-b border-gray-100 pb-5">
             <h2 className="text-xl font-semibold tracking-tight text-gray-900">
               {view === 'main' && 'Log in or sign up'}
@@ -113,23 +125,20 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
 
           {view === 'main' && (
             <div className="space-y-3">
-              {/* Google */}
               <button
-                onClick={handleGoogleAuth}
+                onClick={() => void handleGoogleAuth()}
                 className="flex w-full items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3.5 text-sm font-medium text-gray-800 transition hover:bg-gray-50 hover:border-gray-300 active:scale-[0.98]"
               >
                 <GoogleIcon />
                 Continue with Google
               </button>
 
-              {/* Divider */}
               <div className="relative flex items-center gap-3 py-1">
                 <div className="flex-1 border-t border-gray-200" />
                 <span className="text-xs text-gray-400">or</span>
                 <div className="flex-1 border-t border-gray-200" />
               </div>
 
-              {/* Email */}
               <button
                 onClick={() => setView('email-login')}
                 className="flex w-full items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3.5 text-sm font-medium text-gray-800 transition hover:bg-gray-50 hover:border-gray-300 active:scale-[0.98]"
@@ -149,26 +158,15 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
                   Sign up
                 </button>
               </p>
+
+              {error && (
+                <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>
+              )}
             </div>
           )}
 
           {(view === 'email-login' || view === 'email-signup') && (
-            <form onSubmit={handleEmailSubmit} className="space-y-4">
-              {view === 'email-signup' && (
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                    Full name
-                  </label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                    placeholder="Your name"
-                    className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-gray-400 focus:ring-2 focus:ring-gray-100"
-                  />
-                </div>
-              )}
-
+            <form onSubmit={(e) => void handleEmailSubmit(e)} className="space-y-4">
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-gray-700">
                   Email address
@@ -196,16 +194,19 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
               </div>
 
               {error && (
-                <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
-                  {error}
-                </p>
+                <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>
               )}
 
               <button
                 type="submit"
-                className="mt-1 w-full rounded-xl bg-slate-900 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-slate-800 active:scale-[0.98]"
+                disabled={isSubmitting}
+                className="mt-1 w-full rounded-xl bg-slate-900 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-slate-800 active:scale-[0.98] disabled:opacity-60"
               >
-                {view === 'email-login' ? 'Log in' : 'Create account'}
+                {isSubmitting
+                  ? 'Please wait…'
+                  : view === 'email-login'
+                    ? 'Log in'
+                    : 'Create account'}
               </button>
 
               <div className="relative flex items-center gap-3 py-1">
@@ -216,7 +217,7 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
 
               <button
                 type="button"
-                onClick={handleGoogleAuth}
+                onClick={() => void handleGoogleAuth()}
                 className="flex w-full items-center justify-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50 active:scale-[0.98]"
               >
                 <GoogleIcon />

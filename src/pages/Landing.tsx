@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import AuthModal from '../components/AuthModal'
 import { mockEvents } from '../data/mockEvents'
 
 function Landing() {
   const [query, setQuery] = useState('')
+  const [authOpen, setAuthOpen] = useState(false)
 
   const filteredEvents = mockEvents.filter((event) =>
     event.title.toLowerCase().includes(query.toLowerCase()),
@@ -11,6 +13,7 @@ function Landing() {
 
   return (
     <section className="mx-auto max-w-7xl px-6 py-10 md:py-14">
+      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
       <div className="overflow-hidden rounded-[2rem] border border-gray-200 bg-gradient-to-br from-slate-100 via-white to-red-50">
         <div className="grid gap-10 px-6 py-10 md:grid-cols-[1.2fr_0.8fr] md:px-10 md:py-12">
           <div>
@@ -26,12 +29,12 @@ function Landing() {
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link
-                to="/login"
+              <button
+                onClick={() => setAuthOpen(true)}
                 className="inline-flex items-center justify-center rounded-full bg-slate-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
               >
                 Log In
-              </Link>
+              </button>
               <Link
                 to="/profile"
                 className="inline-flex items-center justify-center rounded-full border border-red-200 bg-white px-5 py-3 text-sm font-medium text-red-700 transition hover:border-red-300 hover:bg-red-50"

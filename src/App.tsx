@@ -45,11 +45,8 @@ function App() {
         <Route path="/map" element={<MapPage />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/saved" element={<Saved />} />
-<<<<<<< mockeventsearch
         <Route path="/events/:id" element={<EventDetail />} />
-=======
         <Route path="*" element={<Navigate to="/" replace />} />
->>>>>>> main
       </Route>
     </Routes>
   )

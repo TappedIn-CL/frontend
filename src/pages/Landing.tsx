@@ -1,54 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import AuthModal from '../components/AuthModal'
-<<<<<<< mockeventsearch
 import { mockEvents } from '../data/mockEvents'
-=======
 import { useAuth } from '../context/AuthContext'
 
-const mockEvents = [
-  {
-    id: 1,
-    title: 'Silver Lake Sunset Picnic',
-    date: 'Thu, Apr 23 · 6:30 PM',
-    location: 'Silver Lake Meadow',
-    category: 'Outdoors',
-    description:
-      'An easygoing evening with snacks, live acoustic sets, and a skyline view.',
-    attendees: 28,
-  },
-  {
-    id: 2,
-    title: 'DTLA Coffee Crawl',
-    date: 'Sat, Apr 25 · 10:00 AM',
-    location: 'Arts District',
-    category: 'Food',
-    description:
-      'Hop between three local coffee spots and meet other weekend explorers.',
-    attendees: 41,
-  },
-  {
-    id: 3,
-    title: 'Venice Boardwalk Run Club',
-    date: 'Sun, Apr 26 · 8:00 AM',
-    location: 'Venice Beach',
-    category: 'Fitness',
-    description:
-      'A social 5K with warmups, ocean air, and a smoothie stop afterward.',
-    attendees: 54,
-  },
-  {
-    id: 4,
-    title: 'Koreatown Late Night Bites',
-    date: 'Fri, May 1 · 8:30 PM',
-    location: 'Koreatown',
-    category: 'Nightlife',
-    description:
-      'Try a rotating list of food spots with a group that loves discovering hidden gems.',
-    attendees: 33,
-  },
-]
->>>>>>> main
 
 function Landing() {
   const [query, setQuery] = useState('')

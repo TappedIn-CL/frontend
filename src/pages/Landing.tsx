@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import AuthModal from '../components/AuthModal'
+import { useAuth } from '../context/AuthContext'
 
 const mockEvents = [
   {
@@ -48,6 +49,7 @@ const mockEvents = [
 function Landing() {
   const [query, setQuery] = useState('')
   const [authOpen, setAuthOpen] = useState(false)
+  const { session, signOut } = useAuth()
 
   const filteredEvents = mockEvents.filter((event) => {
     const searchableText = [
@@ -80,12 +82,21 @@ function Landing() {
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
-              <button
-                onClick={() => setAuthOpen(true)}
-                className="inline-flex items-center justify-center rounded-full bg-slate-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
-              >
-                Log In
-              </button>
+              {session ? (
+                <button
+                  onClick={() => void signOut()}
+                  className="inline-flex items-center justify-center rounded-full bg-slate-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
+                >
+                  Sign Out
+                </button>
+              ) : (
+                <button
+                  onClick={() => setAuthOpen(true)}
+                  className="inline-flex items-center justify-center rounded-full bg-slate-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
+                >
+                  Log In
+                </button>
+              )}
               <Link
                 to="/profile"
                 className="inline-flex items-center justify-center rounded-full border border-red-200 bg-white px-5 py-3 text-sm font-medium text-red-700 transition hover:border-red-300 hover:bg-red-50"

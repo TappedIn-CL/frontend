@@ -54,8 +54,8 @@ Because this is a cross-origin setup (`5173` -> `8000`), backend CORS must allow
 The current UI is a simple signup form:
 
 - collects `username` and `password`
-- sends `POST /users/` to the backend
-- displays success or error message based on API response
+- signs up via **Supabase Auth** (the database trigger creates the profile in `public.users`)
+- displays success or error message from Supabase
 
 ## Local Full-Stack Run
 

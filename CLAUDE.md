@@ -28,3 +28,9 @@
 
 ## Out of scope for lofi frames
 Figma lofis typically don't specify responsive breakpoints, hover/focus/loading/error states, a11y details, or motion. Flag these in PRs rather than inventing them silently.
+
+## Git and PR workflow
+- Do not push directly to `main`; all changes must go through a pull request.
+- Use descriptive commit messages in the format `area: what changed` (example: `frontend: update landing split-screen AI chat flow`).
+- Every PR description should include `Summary`, `Changes`, and `Test Plan`.
+- Open one PR per deliverable per subteam, not one PR per day.

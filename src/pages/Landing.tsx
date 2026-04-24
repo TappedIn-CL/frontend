@@ -1,202 +1,590 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUp, Heart, MapPin, Search, SlidersHorizontal, Star } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
 import AuthModal from '../components/AuthModal'
 import { mockEvents } from '../data/mockEvents'
-import { useAuth } from '../context/AuthContext'
 
-function Landing() {
-  const [query, setQuery] = useState('')
-  const [authOpen, setAuthOpen] = useState(false)
-  const { session, signOut } = useAuth()
+// ─── constants ───────────────────────────────────────────────────────────────
 
-  const filteredEvents = mockEvents.filter((event) =>
-    event.title.toLowerCase().includes(query.toLowerCase()),
-  )
+const moodTags = [
+  'Chill', 'Hype', 'Confident', 'Fearless', 'Nostalgic', 'Spontaneous',
+  'Minimal', 'Dreamy', 'Mellow', 'Cozy', 'Fun', 'Artsy',
+  'Friendly', 'Energetic', 'Social', 'Outdoors',
+] as const
 
+const rotatingPhrases = [
+  'the latest food spots...',
+  'events this weekend...',
+  'chill vibes...',
+] as const
+
+const TYPING_SPEED_MS = 70
+const DELETING_SPEED_MS = 40
+const HOLD_MS = 1400
+
+// ─── types ────────────────────────────────────────────────────────────────────
+
+type SearchEvent = {
+  id: string
+  imageUrl?: string
+  name: string
+  recommendationScore: number
+  time: string
+  date: string
+  address: string
+  category: string
+  description: string
+  tags: string[]
+  locationName: string
+  priceLabel: string
+  marker: { top: string; left: string }
+}
+
+type ChatTurn = {
+  id: number
+  query: string
+  results: SearchEvent[]
+}
+
+type TransitionPhase = 'idle' | 'docking' | 'chat' | 'map'
+
+// ─── mock data ────────────────────────────────────────────────────────────────
+
+const searchEvents: SearchEvent[] = [
+  {
+    id: '1',
+    imageUrl: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=800&q=80',
+    name: 'Sunset Mixer',
+    recommendationScore: 8.4,
+    time: '6:00-9:00 PM',
+    date: '04/22/2026',
+    address: '330 De Neve Dr, Los Angeles, CA 90024',
+    category: 'Social',
+    description: 'A mellow rooftop social with city views and easy conversation.',
+    tags: ['rooftop', 'relaxing', 'social', 'sunset'],
+    locationName: 'Westwood',
+    priceLabel: '$24',
+    marker: { top: '26%', left: '34%' },
+  },
+  {
+    id: '2',
+    imageUrl: 'https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=800&q=80',
+    name: 'Rooftop DJ Night',
+    recommendationScore: 9.1,
+    time: '9:00-11:30 PM',
+    date: '04/24/2026',
+    address: '500 S Grand Ave, Los Angeles, CA 90071',
+    category: 'Nightlife',
+    description: 'An upbeat downtown set with dancing, lounge seating, and skyline views.',
+    tags: ['dj', 'nightlife', 'music', 'downtown'],
+    locationName: 'DTLA',
+    priceLabel: '$32',
+    marker: { top: '52%', left: '57%' },
+  },
+  {
+    id: '3',
+    imageUrl: 'https://images.unsplash.com/photo-1517457373958-b7bdd4587205?w=800&q=80',
+    name: 'Sound Bath Social',
+    recommendationScore: 8.8,
+    time: '7:00-8:30 PM',
+    date: '04/26/2026',
+    address: '8512 Melrose Ave, West Hollywood, CA 90069',
+    category: 'Wellness',
+    description: 'Soft lighting, guided breathwork, and a low-key post-session hang.',
+    tags: ['wellness', 'relaxing', 'self-care', 'sound bath'],
+    locationName: 'West Hollywood',
+    priceLabel: '$18',
+    marker: { top: '33%', left: '46%' },
+  },
+  {
+    id: '4',
+    imageUrl: mockEvents[1]?.images?.[0],
+    name: 'DTLA Coffee Crawl',
+    recommendationScore: 8.7,
+    time: '10:00 AM-12:30 PM',
+    date: '04/25/2026',
+    address: 'Arts District, Los Angeles, CA 90013',
+    category: 'Food',
+    description: 'Three cafe stops, easy walking, and a social Saturday morning pace.',
+    tags: ['coffee', 'food', 'weekend', 'arts district'],
+    locationName: 'Arts District',
+    priceLabel: '$12',
+    marker: { top: '58%', left: '61%' },
+  },
+  {
+    id: '5',
+    imageUrl: mockEvents[2]?.images?.[0],
+    name: 'Venice Boardwalk Run Club',
+    recommendationScore: 8.2,
+    time: '8:00-9:30 AM',
+    date: '04/27/2026',
+    address: '1800 Ocean Front Walk, Venice, CA 90291',
+    category: 'Fitness',
+    description: 'A social oceanfront run followed by smoothies and conversation.',
+    tags: ['fitness', 'outdoors', 'run club', 'social'],
+    locationName: 'Venice',
+    priceLabel: 'Free',
+    marker: { top: '72%', left: '22%' },
+  },
+  {
+    id: '6',
+    imageUrl: mockEvents[0]?.images?.[0],
+    name: 'Silver Lake Sunset Picnic',
+    recommendationScore: 8.9,
+    time: '6:30-8:30 PM',
+    date: '04/23/2026',
+    address: '2450 Glendale Blvd, Los Angeles, CA 90039',
+    category: 'Outdoors',
+    description: 'Blankets, acoustic music, and a casual golden-hour meetup.',
+    tags: ['outdoors', 'sunset', 'picnic', 'relaxing'],
+    locationName: 'Silver Lake',
+    priceLabel: '$10',
+    marker: { top: '40%', left: '54%' },
+  },
+]
+
+// ─── shared search bar shell ──────────────────────────────────────────────────
+
+function SearchBarShell({
+  value,
+  onChange,
+  placeholder,
+  submitLabel,
+}: {
+  value: string
+  onChange: (v: string) => void
+  placeholder: string
+  submitLabel: string
+}) {
   return (
-    <section className="mx-auto max-w-7xl px-6 py-10 md:py-14">
-      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
-      <div className="overflow-hidden rounded-[2rem] border border-gray-200 bg-gradient-to-br from-slate-100 via-white to-red-50">
-        <div className="grid gap-10 px-6 py-10 md:grid-cols-[1.2fr_0.8fr] md:px-10 md:py-12">
-          <div>
-            <span className="inline-flex rounded-full border border-slate-300 bg-white px-3 py-1 text-xs font-medium uppercase tracking-[0.18em] text-slate-800">
-              TappedIn Los Angeles
-            </span>
-            <h1 className="mt-5 max-w-3xl text-4xl font-semibold tracking-tight text-gray-900 md:text-6xl">
-              Find your next plan without digging through ten group chats.
-            </h1>
-            <p className="mt-4 max-w-2xl text-base leading-7 text-gray-600 md:text-lg">
-              Search local hangouts, discover community events, and jump into a
-              night that actually feels worth leaving the house for.
-            </p>
-
-            <div className="mt-8 flex flex-wrap gap-3">
-              {session ? (
-                <button
-                  onClick={() => void signOut()}
-                  className="inline-flex items-center justify-center rounded-full bg-slate-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
-                >
-                  Sign Out
-                </button>
-              ) : (
-                <button
-                  onClick={() => setAuthOpen(true)}
-                  className="inline-flex items-center justify-center rounded-full bg-slate-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
-                >
-                  Log In
-                </button>
-              )}
-              <Link
-                to="/profile"
-                className="inline-flex items-center justify-center rounded-full border border-red-200 bg-white px-5 py-3 text-sm font-medium text-red-700 transition hover:border-red-300 hover:bg-red-50"
-              >
-                View Profile
-              </Link>
-            </div>
-
-            <div className="mt-8 grid gap-3 sm:grid-cols-3">
-              <StatCard label="Mock events" value="24+" />
-              <StatCard label="Neighborhoods" value="12" />
-              <StatCard label="This weekend" value="8 live" />
-            </div>
-          </div>
-
-          <div className="rounded-[1.75rem] border border-white/70 bg-white/80 p-5 shadow-sm backdrop-blur">
-            <div className="text-sm font-medium text-gray-900">
-              Search upcoming vibes
-            </div>
-            <p className="mt-1 text-sm text-gray-500">
-              Search mock events by title.
-            </p>
-
-            <label className="mt-5 block">
-              <span className="sr-only">Search events</span>
-              <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  className="h-5 w-5 text-gray-400"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"
-                  />
-                </svg>
-                <input
-                  type="text"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search by title"
-                  className="w-full border-0 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400"
-                />
-              </div>
-            </label>
-
-            <div className="mt-5 space-y-3">
-              {filteredEvents.slice(0, 3).map((event) => (
-                <div
-                  key={event.id}
-                  className="rounded-2xl border border-gray-200 bg-white p-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <Link
-                        to={`/events/${event.id}`}
-                        className="text-sm font-semibold text-gray-900 hover:underline"
-                      >
-                        {event.title}
-                      </Link>
-                      <div className="mt-1 text-xs text-gray-500">
-                        {event.date}
-                      </div>
-                    </div>
-                    <span className="rounded-full bg-red-100 px-2.5 py-1 text-[11px] font-medium text-red-700">
-                      {event.category}
-                    </span>
-                  </div>
-                  <div className="mt-3 text-sm text-gray-600">
-                    {event.location}
-                  </div>
-                </div>
-              ))}
-
-              {filteredEvents.length === 0 && (
-                <div className="rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-4 py-6 text-sm text-gray-500">
-                  No mock events match that search yet.
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+    <label className="block">
+      <span className="sr-only">Search events</span>
+      <div className="flex items-center gap-3 rounded-[1.9rem] border border-white/70 bg-[linear-gradient(180deg,rgba(214,212,219,0.96),rgba(203,201,208,0.92))] px-5 py-4 text-left shadow-[0_18px_40px_rgba(29,25,34,0.12),inset_0_1px_0_rgba(255,255,255,0.45)] backdrop-blur-md transition-all duration-200 ease-out hover:shadow-[0_20px_44px_rgba(29,25,34,0.14),inset_0_1px_0_rgba(255,255,255,0.5)] focus-within:shadow-[0_20px_44px_rgba(29,25,34,0.14),inset_0_1px_0_rgba(255,255,255,0.5)]">
+        <SlidersHorizontal className="h-[18px] w-[18px] flex-none text-stone-700" />
+        <input
+          type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="w-full border-0 bg-transparent text-[15px] font-normal text-stone-800 outline-none placeholder:text-stone-600"
+        />
+        <button
+          type="submit"
+          aria-label={submitLabel}
+          className="flex-none text-stone-700 transition hover:text-stone-900"
+        >
+          <Search className="h-[18px] w-[18px]" />
+        </button>
       </div>
-
-      <div className="mt-10">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-gray-900">
-              Upcoming Events
-            </h2>
-            <p className="mt-2 text-sm text-gray-500">
-              A few mock cards to show how discovery could look.
-            </p>
-          </div>
-          <span className="hidden text-sm text-gray-400 md:block">
-            {filteredEvents.length} result{filteredEvents.length === 1 ? '' : 's'}
-          </span>
-        </div>
-
-        <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {filteredEvents.map((event) => (
-            <article
-              key={event.id}
-              className="flex h-full flex-col rounded-3xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
-                  {event.category}
-                </span>
-                <span className="text-xs text-gray-400">
-                  {event.attendees} going
-                </span>
-              </div>
-
-              <h3 className="mt-4 text-lg font-semibold text-gray-900">
-                <Link to={`/events/${event.id}`} className="hover:underline">
-                  {event.title}
-                </Link>
-              </h3>
-              <p className="mt-2 text-sm leading-6 text-gray-600">
-                {event.description}
-              </p>
-
-              <div className="mt-5 space-y-2 text-sm text-gray-500">
-                <div>{event.date}</div>
-                <div>{event.location}</div>
-              </div>
-
-              <button className="mt-6 cursor-pointer rounded-full bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700">
-                Save Event
-              </button>
-            </article>
-          ))}
-        </div>
-      </div>
-    </section>
+    </label>
   )
 }
 
-function StatCard({ label, value }: { label: string; value: string }) {
+// ─── component ────────────────────────────────────────────────────────────────
+
+function Landing() {
+  const location = useLocation()
+  const [query, setQuery] = useState('')
+  const [chatReply, setChatReply] = useState('')
+  const [authOpen, setAuthOpen] = useState(false)
+  const [phraseIndex, setPhraseIndex] = useState(0)
+  const [typedText, setTypedText] = useState('')
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [chatTurns, setChatTurns] = useState<ChatTurn[]>([])
+  const [liked, setLiked] = useState<Record<string, boolean>>({})
+  const [transitionPhase, setTransitionPhase] = useState<TransitionPhase>('idle')
+  const transitionTimeouts = useRef<number[]>([])
+
+  const currentPhrase = rotatingPhrases[phraseIndex]
+  const showResults = chatTurns.length > 0
+  const latestTurn = chatTurns.at(-1) ?? null
+  const filteredEvents = latestTurn?.results ?? []
+  const isDockingComposer = transitionPhase !== 'idle'
+  const showChatShell = transitionPhase === 'chat' || transitionPhase === 'map'
+  const showMapPanel = transitionPhase === 'map'
+
+  // Typewriter effect
+  useEffect(() => {
+    let id: number
+
+    if (!isDeleting && typedText === currentPhrase) {
+      id = window.setTimeout(() => setIsDeleting(true), HOLD_MS)
+      return () => window.clearTimeout(id)
+    }
+
+    if (isDeleting && typedText === '') {
+      setIsDeleting(false)
+      setPhraseIndex((i) => (i + 1) % rotatingPhrases.length)
+      return
+    }
+
+    id = window.setTimeout(() => {
+      setTypedText(
+        isDeleting
+          ? currentPhrase.slice(0, typedText.length - 1)
+          : currentPhrase.slice(0, typedText.length + 1),
+      )
+    }, isDeleting ? DELETING_SPEED_MS : TYPING_SPEED_MS)
+
+    return () => window.clearTimeout(id)
+  }, [currentPhrase, isDeleting, typedText])
+
+  // Cleanup transition timers on unmount
+  useEffect(() => {
+    return () => {
+      transitionTimeouts.current.forEach((id) => window.clearTimeout(id))
+    }
+  }, [])
+
+  // Reset hero state when navigating back via header logo
+  useEffect(() => {
+    if (!location.state || typeof location.state !== 'object') return
+    if (!('resetLanding' in location.state)) return
+    setQuery('')
+    setChatReply('')
+    setChatTurns([])
+    setTransitionPhase('idle')
+  }, [location.state])
+
+  const getFilteredEvents = (searchQuery: string) => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return []
+    return searchEvents.filter((event) =>
+      [event.name, event.description, event.address, event.category, event.locationName, ...event.tags]
+        .some((field) => field.toLowerCase().includes(q)),
+    )
+  }
+
+  const submitPrompt = (nextPrompt: string, source: 'search' | 'chat') => {
+    const trimmed = nextPrompt.trim()
+    if (!trimmed) return
+
+    transitionTimeouts.current.forEach((id) => window.clearTimeout(id))
+    transitionTimeouts.current = []
+
+    const isFirstTurn = chatTurns.length === 0
+    setChatTurns((prev) => [...prev, { id: Date.now(), query: trimmed, results: getFilteredEvents(trimmed) }])
+
+    if (isFirstTurn) {
+      setTransitionPhase('docking')
+      transitionTimeouts.current = [
+        window.setTimeout(() => setTransitionPhase('chat'), 260),
+        window.setTimeout(() => setTransitionPhase('map'), 1160),
+      ]
+    } else {
+      setTransitionPhase('map')
+    }
+
+    if (source === 'search') setQuery('')
+    else setChatReply('')
+  }
+
+  const handleSearchSubmit = () => submitPrompt(query, 'search')
+  const handleChatReplySubmit = () => submitPrompt(chatReply, 'chat')
+  const toggleLiked = (id: string) => setLiked((prev) => ({ ...prev, [id]: !prev[id] }))
+
   return (
-    <div className="rounded-2xl border border-white/70 bg-white/80 px-4 py-4 shadow-sm">
-      <div className="text-2xl font-semibold tracking-tight text-gray-900">
-        {value}
-      </div>
-      <div className="mt-1 text-sm text-gray-500">{label}</div>
-    </div>
+    <section
+      className={`relative overflow-hidden ${
+        showResults || isDockingComposer
+          ? 'h-[calc(100svh-73px)] bg-[#f4f1eb]'
+          : 'px-6 py-8 md:px-10 md:py-10'
+      }`}
+    >
+      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+
+      {showResults || isDockingComposer ? (
+        // ── Results view: chat panel (left) + mock map (right) ──────────────
+        <div className="mx-auto flex h-full max-w-[1600px] gap-6 px-6 py-6 pb-24 md:px-8 md:pb-28">
+
+          {/* Chat panel */}
+          <div
+            className={`flex min-h-0 flex-1 flex-col rounded-[32px] border border-white/70 bg-white/78 p-4 shadow-[0_24px_60px_rgba(0,0,0,0.08)] backdrop-blur-sm transition-all duration-500 ease-out md:max-w-[57%] ${
+              showChatShell ? 'translate-y-0 opacity-100 landing-chat-panel-enter' : 'pointer-events-none translate-y-8 opacity-0'
+            }`}
+          >
+            <div className="px-2 pb-4">
+              <div className="mx-auto max-w-[760px]">
+                <div className="inline-flex items-center gap-2 rounded-full bg-stone-100 px-4 py-2 text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-stone-500">
+                  <span className="h-2 w-2 rounded-full bg-stone-400" />
+                  Recommendation chat
+                </div>
+              </div>
+            </div>
+
+            <div className="chat-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-6">
+              <div className="mx-auto flex max-w-[760px] flex-col gap-5">
+                {chatTurns.map((turn, index) => {
+                  const hasResults = turn.results.length > 0
+                  const label = turn.query || 'something fun'
+
+                  return (
+                    <div key={turn.id} className="flex flex-col gap-4">
+                      {/* User bubble */}
+                      <div className="flex justify-end">
+                        <div className="max-w-[78%] rounded-[22px] rounded-tr-[8px] bg-stone-900 px-4 py-3 text-sm font-medium text-white shadow-[0_10px_25px_rgba(0,0,0,0.14)]">
+                          {turn.query}
+                        </div>
+                      </div>
+
+                      {/* Assistant reply */}
+                      <div className="flex justify-start">
+                        <div className="max-w-[88%] rounded-[24px] rounded-tl-[8px] bg-[#f6f2ea] px-5 py-4 text-sm text-stone-700 shadow-[0_12px_28px_rgba(0,0,0,0.06)]">
+                          <p className="text-[15px] leading-6 text-stone-700">
+                            {hasResults
+                              ? `Here are some "${label}" event recommendations that feel like a good match so far.`
+                              : `I couldn't find a strong match for "${label}" yet, but we can keep refining it together.`}
+                          </p>
+
+                          {hasResults ? (
+                            <div className="mt-4 space-y-3">
+                              {turn.results.slice(0, 3).map((event) => (
+                                <div
+                                  key={event.id}
+                                  className="overflow-hidden rounded-[22px] bg-white shadow-[0_10px_24px_rgba(0,0,0,0.08)]"
+                                >
+                                  <div className="grid gap-0 sm:grid-cols-[180px_minmax(0,1fr)]">
+                                    <div className="relative h-[160px] bg-stone-200 sm:h-full">
+                                      {event.imageUrl && (
+                                        <img
+                                          src={event.imageUrl}
+                                          alt={event.name}
+                                          className="h-full w-full object-cover"
+                                        />
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleLiked(event.id)}
+                                        aria-label={liked[event.id] ? 'Remove from saved' : 'Save event'}
+                                        aria-pressed={!!liked[event.id]}
+                                        className="absolute right-3 top-3 rounded-full bg-white/90 p-2 text-stone-900 shadow-[0_6px_12px_rgba(0,0,0,0.1)]"
+                                      >
+                                        <Heart
+                                          className="h-4 w-4"
+                                          strokeWidth={2}
+                                          fill={liked[event.id] ? 'currentColor' : 'none'}
+                                        />
+                                      </button>
+                                    </div>
+
+                                    <div className="flex flex-col gap-3 p-4">
+                                      <div className="flex items-start justify-between gap-4">
+                                        <div>
+                                          <p className="text-lg font-semibold tracking-tight text-black">
+                                            {event.name}
+                                          </p>
+                                          <p className="mt-1 text-sm text-stone-500">
+                                            {event.category} in {event.locationName}
+                                          </p>
+                                        </div>
+                                        <div className="flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-700">
+                                          <Star className="h-3.5 w-3.5 fill-current" strokeWidth={0} />
+                                          {event.recommendationScore.toFixed(1)}
+                                        </div>
+                                      </div>
+
+                                      <p className="text-sm leading-6 text-stone-600">
+                                        {event.description}
+                                      </p>
+
+                                      <div className="space-y-1 text-sm text-stone-600">
+                                        <p>{event.time} | {event.date}</p>
+                                        <p>{event.address}</p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="mt-3 text-sm leading-6 text-stone-500">
+                              Try refining the search with a neighborhood, category, or time of day.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {index === chatTurns.length - 1 && hasResults && (
+                        <div className="flex justify-start">
+                          <div className="max-w-[68%] rounded-[20px] rounded-tl-[8px] bg-white px-4 py-3 text-sm leading-6 text-stone-500 shadow-[0_8px_18px_rgba(0,0,0,0.06)]">
+                            Want me to make this more chill, more social, or more last-minute?
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* In-panel chat composer */}
+            <div className="border-t border-stone-200/75 px-2 pt-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                handleChatReplySubmit()
+              }}
+              className="mx-auto flex w-full max-w-[900px] justify-center"
+            >
+                <div className="flex w-full max-w-[760px] items-center gap-2 rounded-full border border-stone-200/90 bg-[linear-gradient(180deg,rgba(249,249,253,0.98),rgba(242,242,248,0.96))] px-4 py-2.5 shadow-[0_12px_24px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.7)]">
+                  <input
+                    type="text"
+                    value={chatReply}
+                    onChange={(e) => setChatReply(e.target.value)}
+                    placeholder="Talk with TappedIn about vibe, budget, neighborhood, or timing..."
+                    className="w-full border-0 bg-transparent px-2 text-[13px] leading-5 text-stone-700 outline-none placeholder:text-stone-400"
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Send chat reply"
+                    className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-full bg-stone-900 text-white shadow-[0_8px_18px_rgba(0,0,0,0.14)] transition hover:scale-[1.02] hover:bg-stone-700"
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          {/* Mock map panel */}
+          <aside
+            className={`relative hidden min-h-0 flex-1 overflow-hidden rounded-[32px] border border-white/70 bg-[#ece8df] shadow-[0_20px_60px_rgba(0,0,0,0.08)] transition-all duration-700 ease-out md:block ${
+              showMapPanel ? 'translate-x-0 opacity-100 landing-map-panel-enter' : 'pointer-events-none translate-x-10 opacity-0'
+            }`}
+          >
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.95),_rgba(255,255,255,0)_42%),linear-gradient(135deg,_rgba(255,255,255,0.72),_rgba(237,231,221,0.92))]" />
+            <div className="absolute inset-0 opacity-60 [background-image:linear-gradient(rgba(120,113,108,0.11)_1px,transparent_1px),linear-gradient(90deg,rgba(120,113,108,0.11)_1px,transparent_1px)] [background-position:center_center] [background-size:92px_92px]" />
+            <div className="absolute left-[12%] top-[15%] h-[190px] w-[190px] rounded-full bg-[#d8e4d0]/70 blur-3xl" />
+            <div className="absolute bottom-[11%] right-[15%] h-[220px] w-[220px] rounded-full bg-[#f0d9c7]/70 blur-3xl" />
+
+            <div className="absolute left-[18%] top-[14%] h-[55%] w-[7px] rounded-full bg-white/70" />
+            <div className="absolute left-[24%] top-[16%] h-[6px] w-[58%] rounded-full bg-white/75" />
+            <div className="absolute left-[39%] top-[23%] h-[52%] w-[8px] rounded-full bg-white/65" />
+            <div className="absolute left-[57%] top-[19%] h-[65%] w-[7px] rounded-full bg-white/70" />
+            <div className="absolute left-[28%] top-[44%] h-[6px] w-[45%] rounded-full bg-white/70" />
+            <div className="absolute left-[16%] top-[66%] h-[6px] w-[60%] rounded-full bg-white/75" />
+
+            <div className="absolute inset-x-6 top-6 flex items-center justify-between">
+              <div className="rounded-full bg-white/92 px-4 py-2 text-sm font-medium text-stone-700 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+                Los Angeles
+              </div>
+              <div className="rounded-full bg-white/92 px-4 py-2 text-sm text-stone-500 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+                Mock map
+              </div>
+            </div>
+
+            {filteredEvents.map((event) => (
+              <button
+                key={event.id}
+                type="button"
+                className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-stone-900 px-3 py-2 text-xs font-semibold text-white shadow-[0_12px_24px_rgba(0,0,0,0.16)] transition hover:scale-[1.03]"
+                style={{ top: event.marker.top, left: event.marker.left }}
+                aria-label={`${event.name} in ${event.locationName}`}
+              >
+                {event.priceLabel}
+              </button>
+            ))}
+
+            <div className="absolute bottom-6 left-6 max-w-[280px] rounded-[22px] bg-white/92 p-4 shadow-[0_20px_45px_rgba(0,0,0,0.12)]">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
+                Area snapshot
+              </p>
+              <p className="mt-2 text-lg font-semibold text-black">
+                Search results stay paired with their map context.
+              </p>
+              <p className="mt-2 text-sm leading-6 text-stone-600">
+                This is a mock right-side map panel for now, with event markers that
+                track the current filtered results.
+              </p>
+            </div>
+
+            <div className="absolute bottom-6 right-6 flex flex-col gap-3">
+              <button
+                type="button"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-stone-700 shadow-[0_10px_20px_rgba(0,0,0,0.12)]"
+                aria-label="Current location"
+              >
+                <MapPin className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-xl font-medium text-stone-700 shadow-[0_10px_20px_rgba(0,0,0,0.12)]"
+                aria-label="Zoom in"
+              >
+                +
+              </button>
+              <button
+                type="button"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-xl font-medium text-stone-700 shadow-[0_10px_20px_rgba(0,0,0,0.12)]"
+                aria-label="Zoom out"
+              >
+                -
+              </button>
+            </div>
+          </aside>
+        </div>
+      ) : (
+        // ── Hero / idle state ────────────────────────────────────────────────
+        <div className="mx-auto max-w-7xl">
+          <div className="mx-auto flex min-h-[calc(100svh-148px)] max-w-5xl flex-col items-center justify-center pb-8 text-center">
+
+            <h1
+              className="max-w-none text-[2.5rem] font-semibold tracking-[-0.06em] text-balance text-black md:text-[4.6rem] md:leading-[0.96] lg:whitespace-nowrap"
+              style={{ color: '#000' }}
+            >
+              Find {typedText}
+              <span className="ml-1 inline-block h-[0.9em] w-[0.08em] translate-y-[0.08em] animate-pulse bg-black align-baseline" />
+            </h1>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                handleSearchSubmit()
+              }}
+              className="mt-8 w-full max-w-[44rem] px-6 md:px-8"
+            >
+              <SearchBarShell
+                value={query}
+                onChange={setQuery}
+                placeholder="I want something relaxing for next weekend..."
+                submitLabel="Search events"
+              />
+            </form>
+
+            <div className="mt-6 flex max-w-[52rem] flex-wrap justify-center gap-2.5">
+              {moodTags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => setQuery(tag)}
+                  className="rounded-full bg-stone-200/95 px-5 py-2 text-[15px] font-medium leading-none text-black shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-stone-300 hover:shadow-[0_10px_20px_rgba(24,24,27,0.08)]"
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Docked search bar — only rendered in results / docking state */}
+      {(showResults || isDockingComposer) && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            handleSearchSubmit()
+          }}
+          className="absolute z-20 px-6 md:px-8 landing-search-bar-docked"
+        >
+          <SearchBarShell
+            value={query}
+            onChange={setQuery}
+            placeholder="Refine the search, map area, or mood..."
+            submitLabel="Send message"
+          />
+        </form>
+      )}
+    </section>
   )
 }
 

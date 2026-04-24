@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import AuthModal from '../components/AuthModal'
+<<<<<<< mockeventsearch
+import { mockEvents } from '../data/mockEvents'
+=======
+import { useAuth } from '../context/AuthContext'
 
 const mockEvents = [
   {
@@ -44,23 +48,16 @@ const mockEvents = [
     attendees: 33,
   },
 ]
+>>>>>>> main
 
 function Landing() {
   const [query, setQuery] = useState('')
   const [authOpen, setAuthOpen] = useState(false)
+  const { session, signOut } = useAuth()
 
-  const filteredEvents = mockEvents.filter((event) => {
-    const searchableText = [
-      event.title,
-      event.location,
-      event.category,
-      event.description,
-    ]
-      .join(' ')
-      .toLowerCase()
-
-    return searchableText.includes(query.toLowerCase())
-  })
+  const filteredEvents = mockEvents.filter((event) =>
+    event.title.toLowerCase().includes(query.toLowerCase()),
+  )
 
   return (
     <section className="mx-auto max-w-7xl px-6 py-10 md:py-14">
@@ -80,12 +77,21 @@ function Landing() {
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
-              <button
-                onClick={() => setAuthOpen(true)}
-                className="inline-flex items-center justify-center rounded-full bg-slate-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
-              >
-                Log In
-              </button>
+              {session ? (
+                <button
+                  onClick={() => void signOut()}
+                  className="inline-flex items-center justify-center rounded-full bg-slate-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
+                >
+                  Sign Out
+                </button>
+              ) : (
+                <button
+                  onClick={() => setAuthOpen(true)}
+                  className="inline-flex items-center justify-center rounded-full bg-slate-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-800"
+                >
+                  Log In
+                </button>
+              )}
               <Link
                 to="/profile"
                 className="inline-flex items-center justify-center rounded-full border border-red-200 bg-white px-5 py-3 text-sm font-medium text-red-700 transition hover:border-red-300 hover:bg-red-50"
@@ -106,7 +112,7 @@ function Landing() {
               Search upcoming vibes
             </div>
             <p className="mt-1 text-sm text-gray-500">
-              Try coffee, rooftop, hiking, Venice, or food.
+              Search mock events by title.
             </p>
 
             <label className="mt-5 block">
@@ -130,7 +136,7 @@ function Landing() {
                   type="text"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search by title, location, or category"
+                  placeholder="Search by title"
                   className="w-full border-0 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400"
                 />
               </div>
@@ -144,9 +150,12 @@ function Landing() {
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-sm font-semibold text-gray-900">
+                      <Link
+                        to={`/events/${event.id}`}
+                        className="text-sm font-semibold text-gray-900 hover:underline"
+                      >
                         {event.title}
-                      </div>
+                      </Link>
                       <div className="mt-1 text-xs text-gray-500">
                         {event.date}
                       </div>
@@ -202,7 +211,9 @@ function Landing() {
               </div>
 
               <h3 className="mt-4 text-lg font-semibold text-gray-900">
-                {event.title}
+                <Link to={`/events/${event.id}`} className="hover:underline">
+                  {event.title}
+                </Link>
               </h3>
               <p className="mt-2 text-sm leading-6 text-gray-600">
                 {event.description}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAuth } from '../context/AuthContext'
 
 type TabKey = 'saved' | 'preferences' | 'demographics' | 'settings'
 
@@ -86,18 +87,21 @@ const mockSettings = {
 
 function Profile() {
   const [tab, setTab] = useState<TabKey>('saved')
+  const { user } = useAuth()
+  const userEmail = user?.email ?? 'Guest'
+  const userAvatar = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(userEmail)}`
 
   return (
     <section className="mx-auto max-w-7xl px-6 py-8 grid grid-cols-1 md:grid-cols-[260px_1fr] gap-8">
-      <Sidebar tab={tab} setTab={setTab} />
+      <Sidebar tab={tab} setTab={setTab} userEmail={userEmail} userAvatar={userAvatar} />
 
       <div>
-        <ProfileHeader />
+        <ProfileHeader userEmail={userEmail} userAvatar={userAvatar} />
         <div className="mt-8">
           {tab === 'saved' && <SavedEventsTab />}
           {tab === 'preferences' && <PreferencesTab />}
           {tab === 'demographics' && <DemographicsTab />}
-          {tab === 'settings' && <SettingsTab />}
+          {tab === 'settings' && <SettingsTab userEmail={userEmail} />}
         </div>
       </div>
     </section>
@@ -107,23 +111,26 @@ function Profile() {
 function Sidebar({
   tab,
   setTab,
+  userEmail,
+  userAvatar,
 }: {
   tab: TabKey
   setTab: (t: TabKey) => void
+  userEmail: string
+  userAvatar: string
 }) {
   return (
     <aside className="md:sticky md:top-24 md:self-start bg-white border border-gray-200 rounded-2xl p-4 flex flex-col gap-1">
       <div className="flex items-center gap-3 p-2 rounded-xl bg-gray-50 border border-gray-200">
         <img
-          src={mockUser.avatar}
-          alt={mockUser.name}
+          src={userAvatar}
+          alt={userEmail}
           className="w-10 h-10 rounded-full bg-white border border-gray-200"
         />
         <div className="min-w-0">
           <div className="text-sm font-semibold text-gray-900 truncate">
-            {mockUser.name}
+            {userEmail}
           </div>
-          <div className="text-xs text-gray-500 truncate">{mockUser.email}</div>
         </div>
       </div>
 
@@ -205,28 +212,32 @@ function SidebarItem({
   )
 }
 
-function ProfileHeader() {
+function ProfileHeader({
+  userEmail,
+  userAvatar,
+}: {
+  userEmail: string
+  userAvatar: string
+}) {
   return (
     <div>
       <div className="flex items-start gap-5">
         <img
-          src={mockUser.avatar}
-          alt={mockUser.name}
+          src={userAvatar}
+          alt={userEmail}
           className="w-20 h-20 rounded-full bg-gray-100 border border-gray-200"
         />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3 flex-wrap">
             <h1 className="text-2xl font-semibold text-gray-900">
-              {mockUser.name}
+              {userEmail}
             </h1>
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               {mockUser.status}
             </span>
           </div>
-          <p className="mt-1 text-sm text-gray-500">
-            {mockUser.username} · {mockUser.location}
-          </p>
+          <p className="mt-1 text-sm text-gray-500">{mockUser.location}</p>
           <p className="mt-1 text-xs text-gray-400">
             Joined {mockUser.joined} · Attended {mockUser.attended}
           </p>
@@ -247,13 +258,7 @@ function ProfileHeader() {
               icon={
                 <path d="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm0 2v.5l8 4.5 8-4.5V8H4Z" />
               }
-              value={mockUser.email}
-            />
-            <ContactChip
-              icon={
-                <path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.2 11 11 0 0 0 3.5.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.4a1 1 0 0 1 1 1 11 11 0 0 0 .6 3.5 1 1 0 0 1-.2 1Z" />
-              }
-              value={mockUser.phone}
+              value={userEmail}
             />
           </div>
         </div>
@@ -420,13 +425,13 @@ function DemographicsTab() {
   )
 }
 
-function SettingsTab() {
+function SettingsTab({ userEmail }: { userEmail: string }) {
   return (
     <div>
       <h2 className="text-lg font-semibold text-gray-900 mb-4">Settings</h2>
 
       <div className="rounded-2xl border border-gray-200 divide-y divide-gray-200 overflow-hidden bg-white">
-        <SettingRow label="Email" value={mockSettings.email} actionLabel="Change" />
+        <SettingRow label="Email" value={userEmail} actionLabel="Change" />
         <SettingRow label="Username" value={mockSettings.username} actionLabel="Change" />
         <SettingRow label="Legal name" value={mockSettings.legalName} actionLabel="Edit" />
         <SettingRow label="Phone number" value={mockSettings.phone} actionLabel="Edit" />

@@ -1,62 +1,74 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AuthModal from '../components/AuthModal'
-<<<<<<< mockeventsearch
-import { mockEvents } from '../data/mockEvents'
-=======
 import { useAuth } from '../context/AuthContext'
+import api from '../api'
 
-const mockEvents = [
-  {
-    id: 1,
-    title: 'Silver Lake Sunset Picnic',
-    date: 'Thu, Apr 23 · 6:30 PM',
-    location: 'Silver Lake Meadow',
-    category: 'Outdoors',
-    description:
-      'An easygoing evening with snacks, live acoustic sets, and a skyline view.',
-    attendees: 28,
-  },
-  {
-    id: 2,
-    title: 'DTLA Coffee Crawl',
-    date: 'Sat, Apr 25 · 10:00 AM',
-    location: 'Arts District',
-    category: 'Food',
-    description:
-      'Hop between three local coffee spots and meet other weekend explorers.',
-    attendees: 41,
-  },
-  {
-    id: 3,
-    title: 'Venice Boardwalk Run Club',
-    date: 'Sun, Apr 26 · 8:00 AM',
-    location: 'Venice Beach',
-    category: 'Fitness',
-    description:
-      'A social 5K with warmups, ocean air, and a smoothie stop afterward.',
-    attendees: 54,
-  },
-  {
-    id: 4,
-    title: 'Koreatown Late Night Bites',
-    date: 'Fri, May 1 · 8:30 PM',
-    location: 'Koreatown',
-    category: 'Nightlife',
-    description:
-      'Try a rotating list of food spots with a group that loves discovering hidden gems.',
-    attendees: 33,
-  },
-]
->>>>>>> main
+type Event = {
+  id: string
+  title: string
+  date: string
+  cost: number
+  description: string | null
+  location: string | null
+  category: string | null
+  created_at: string
+}
+
+function formatEventDate(value: string) {
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(value))
+}
 
 function Landing() {
   const [query, setQuery] = useState('')
   const [authOpen, setAuthOpen] = useState(false)
+  const [events, setEvents] = useState<Event[]>([])
+  const [isLoadingEvents, setIsLoadingEvents] = useState(true)
+  const [eventsError, setEventsError] = useState<string | null>(null)
   const { session, signOut } = useAuth()
 
-  const filteredEvents = mockEvents.filter((event) =>
-    event.title.toLowerCase().includes(query.toLowerCase()),
+  useEffect(() => {
+    const controller = new AbortController()
+    const timeoutId = window.setTimeout(() => {
+      setIsLoadingEvents(true)
+      setEventsError(null)
+
+      api
+        .get<Event[]>('/events', {
+          params: query.trim() ? { q: query.trim() } : undefined,
+          signal: controller.signal,
+        })
+        .then((response) => {
+          setEvents(response.data)
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted) return
+          console.error(error)
+          setEventsError('Could not load events from the backend.')
+          setEvents([])
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setIsLoadingEvents(false)
+          }
+        })
+    }, 250)
+
+    return () => {
+      window.clearTimeout(timeoutId)
+      controller.abort()
+    }
+  }, [query])
+
+  const categoryCount = useMemo(
+    () => new Set(events.map((event) => event.category).filter(Boolean)).size,
+    [events],
   )
 
   return (
@@ -101,9 +113,9 @@ function Landing() {
             </div>
 
             <div className="mt-8 grid gap-3 sm:grid-cols-3">
-              <StatCard label="Mock events" value="24+" />
-              <StatCard label="Neighborhoods" value="12" />
-              <StatCard label="This weekend" value="8 live" />
+              <StatCard label="Events found" value={`${events.length}`} />
+              <StatCard label="Categories" value={`${categoryCount}`} />
+              <StatCard label="Source" value="API" />
             </div>
           </div>
 
@@ -112,7 +124,7 @@ function Landing() {
               Search upcoming vibes
             </div>
             <p className="mt-1 text-sm text-gray-500">
-              Search mock events by title.
+              Search backend events by keyword.
             </p>
 
             <label className="mt-5 block">
@@ -143,7 +155,19 @@ function Landing() {
             </label>
 
             <div className="mt-5 space-y-3">
-              {filteredEvents.slice(0, 3).map((event) => (
+              {isLoadingEvents && (
+                <div className="rounded-2xl border border-gray-200 bg-white px-4 py-6 text-sm text-gray-500">
+                  Loading events...
+                </div>
+              )}
+
+              {eventsError && (
+                <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-6 text-sm text-red-700">
+                  {eventsError}
+                </div>
+              )}
+
+              {!isLoadingEvents && !eventsError && events.slice(0, 3).map((event) => (
                 <div
                   key={event.id}
                   className="rounded-2xl border border-gray-200 bg-white p-4"
@@ -157,22 +181,22 @@ function Landing() {
                         {event.title}
                       </Link>
                       <div className="mt-1 text-xs text-gray-500">
-                        {event.date}
+                        {formatEventDate(event.date)}
                       </div>
                     </div>
                     <span className="rounded-full bg-red-100 px-2.5 py-1 text-[11px] font-medium text-red-700">
-                      {event.category}
+                      {event.category ?? 'Event'}
                     </span>
                   </div>
                   <div className="mt-3 text-sm text-gray-600">
-                    {event.location}
+                    {event.location ?? 'Location TBA'}
                   </div>
                 </div>
               ))}
 
-              {filteredEvents.length === 0 && (
+              {!isLoadingEvents && !eventsError && events.length === 0 && (
                 <div className="rounded-2xl border border-dashed border-gray-300 bg-gray-50 px-4 py-6 text-sm text-gray-500">
-                  No mock events match that search yet.
+                  No backend events match that search yet.
                 </div>
               )}
             </div>
@@ -191,22 +215,22 @@ function Landing() {
             </p>
           </div>
           <span className="hidden text-sm text-gray-400 md:block">
-            {filteredEvents.length} result{filteredEvents.length === 1 ? '' : 's'}
+            {events.length} result{events.length === 1 ? '' : 's'}
           </span>
         </div>
 
         <div className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {filteredEvents.map((event) => (
+          {events.map((event) => (
             <article
               key={event.id}
               className="flex h-full flex-col rounded-3xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
             >
               <div className="flex items-center justify-between gap-3">
                 <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
-                  {event.category}
+                  {event.category ?? 'Event'}
                 </span>
                 <span className="text-xs text-gray-400">
-                  {event.attendees} going
+                  ${event.cost.toFixed(2)}
                 </span>
               </div>
 
@@ -216,12 +240,12 @@ function Landing() {
                 </Link>
               </h3>
               <p className="mt-2 text-sm leading-6 text-gray-600">
-                {event.description}
+                {event.description ?? 'More details coming soon.'}
               </p>
 
               <div className="mt-5 space-y-2 text-sm text-gray-500">
-                <div>{event.date}</div>
-                <div>{event.location}</div>
+                <div>{formatEventDate(event.date)}</div>
+                <div>{event.location ?? 'Location TBA'}</div>
               </div>
 
               <button className="mt-6 cursor-pointer rounded-full bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700">

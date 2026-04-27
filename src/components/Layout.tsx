@@ -1,9 +1,53 @@
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { useState, useRef, useEffect } from 'react'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import AuthModal from './AuthModal'
+
+type AuthView = 'main' | 'sign-in' | 'create-account'
 
 function Layout() {
   const location = useLocation()
+  const { user } = useAuth()
+  const navigate = useNavigate()
+
+  const [popoverOpen, setPopoverOpen] = useState(false)
+  const [modalOpen, setModalOpen] = useState(false)
+  const [modalView, setModalView] = useState<AuthView>('main')
+  const popoverRef = useRef<HTMLDivElement>(null)
+
   const hideChromeRoutes = ['/login']
   const hideChrome = hideChromeRoutes.includes(location.pathname)
+
+  // Close popover when clicking outside
+  useEffect(() => {
+    if (!popoverOpen) return
+    const handleClickOutside = (e: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+        setPopoverOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [popoverOpen])
+
+  const handleProfileClick = () => {
+    if (user) {
+      navigate('/profile')
+    } else {
+      setPopoverOpen(prev => !prev)
+    }
+  }
+
+  const openModal = (view: AuthView) => {
+    setPopoverOpen(false)
+    setModalView(view)
+    setModalOpen(true)
+  }
+
+  const handleModalClose = () => {
+    setModalOpen(false)
+    // If user signed in, they're now authenticated — modal closes and state updates via AuthContext
+  }
 
   if (hideChrome) {
     return (
@@ -17,25 +61,38 @@ function Layout() {
     <div className="min-h-screen flex flex-col bg-white text-gray-900">
       <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/90 backdrop-blur">
         <div className="mx-auto max-w-7xl flex items-center justify-between px-6 py-4">
-          <Link to="/" className="text-xl font-semibold tracking-tight">
+          <Link to="/" state={{ resetLanding: true }} className="text-xl font-semibold tracking-tight">
             TappedIn
           </Link>
 
           <div className="flex items-center gap-3">
-            <Link
-              to="/profile"
-              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-gray-100 border border-gray-200 text-gray-700 hover:bg-gray-200 transition"
-              aria-label="Profile"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                className="w-5 h-5"
+            <div className="profile-btn-wrapper" ref={popoverRef}>
+              <button
+                onClick={handleProfileClick}
+                className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-gray-100 border border-gray-200 text-gray-700 hover:bg-gray-200 transition"
+                aria-label={user ? 'Go to profile' : 'Sign in'}
               >
-                <path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5Zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5Z" />
-              </svg>
-            </Link>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  className="w-5 h-5"
+                >
+                  <path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5Zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5Z" />
+                </svg>
+              </button>
+
+              {!user && popoverOpen && (
+                <div className="profile-popover">
+                  <button
+                    className="profile-popover-btn"
+                    onClick={() => openModal('main')}
+                  >
+                    Sign In
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>
@@ -43,6 +100,57 @@ function Layout() {
       <main className="flex-1">
         <Outlet />
       </main>
+
+      <AuthModal
+        open={modalOpen}
+        onClose={handleModalClose}
+        initialView={modalView}
+      />
+
+      <style>{`
+        .profile-btn-wrapper {
+          position: relative;
+        }
+
+        .profile-popover {
+          position: absolute;
+          top: calc(100% + 8px);
+          right: 0;
+          background: #fff;
+          border: 1px solid #e5e7eb;
+          border-radius: 10px;
+          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+          padding: 6px;
+          min-width: 110px;
+          z-index: 50;
+          animation: popoverIn 0.12s ease;
+        }
+
+        .profile-popover-btn {
+          display: block;
+          width: 100%;
+          padding: 8px 16px;
+          border-radius: 7px;
+          border: none;
+          background: transparent;
+          font-family: Inter, -apple-system, sans-serif;
+          font-size: 15px;
+          font-weight: 500;
+          color: #111;
+          cursor: pointer;
+          text-align: center;
+          transition: background 0.12s;
+          white-space: nowrap;
+        }
+        .profile-popover-btn:hover {
+          background: #f3f4f6;
+        }
+
+        @keyframes popoverIn {
+          from { opacity: 0; transform: translateY(-4px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
     </div>
   )
 }

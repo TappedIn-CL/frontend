@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Heart, MapPin, Search, SlidersHorizontal, Star } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import AuthModal from '../components/AuthModal'
+import EventOverlay from '../components/EventOverlay'
 import { mockEvents } from '../data/mockEvents'
 
 // ─── constants ───────────────────────────────────────────────────────────────
@@ -192,6 +193,7 @@ function Landing() {
   const [isDeleting, setIsDeleting] = useState(false)
   const [chatTurns, setChatTurns] = useState<ChatTurn[]>([])
   const [liked, setLiked] = useState<Record<string, boolean>>({})
+  const [selectedEvent, setSelectedEvent] = useState<SearchEvent | null>(null)
   const [transitionPhase, setTransitionPhase] = useState<TransitionPhase>('idle')
   const transitionTimeouts = useRef<number[]>([])
 
@@ -282,6 +284,8 @@ function Landing() {
   const handleSearchSubmit = () => submitPrompt(query, 'search')
   const handleChatReplySubmit = () => submitPrompt(chatReply, 'chat')
   const toggleLiked = (id: string) => setLiked((prev) => ({ ...prev, [id]: !prev[id] }))
+  const openOverlay = (event: SearchEvent) => setSelectedEvent(event)
+  const closeOverlay = () => setSelectedEvent(null)
 
   return (
     <section
@@ -292,6 +296,9 @@ function Landing() {
       }`}
     >
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+      {selectedEvent && (
+        <EventOverlay event={selectedEvent} onClose={closeOverlay} />
+      )}
 
       {showResults || isDockingComposer ? (
         // ── Results view: chat panel (left) + mock map (right) ──────────────
@@ -341,7 +348,8 @@ function Landing() {
                               {turn.results.slice(0, 3).map((event) => (
                                 <div
                                   key={event.id}
-                                  className="overflow-hidden rounded-[22px] bg-white shadow-[0_10px_24px_rgba(0,0,0,0.08)]"
+                                  onClick={() => openOverlay(event)}
+                                  className="overflow-hidden rounded-[22px] bg-white shadow-[0_10px_24px_rgba(0,0,0,0.08)] cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_rgba(0,0,0,0.14)] hover:ring-1 hover:ring-stone-200 active:scale-[0.99]"
                                 >
                                   <div className="grid gap-0 sm:grid-cols-[180px_minmax(0,1fr)]">
                                     <div className="relative h-[160px] bg-stone-200 sm:h-full">

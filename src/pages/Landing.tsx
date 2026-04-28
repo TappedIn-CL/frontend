@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom'
 import AuthModal from '../components/AuthModal'
 import EventOverlay from '../components/EventOverlay'
 import { mockEvents } from '../data/mockEvents'
+import { useFavorites } from '../context/FavoritesContext'
 
 // ─── constants ───────────────────────────────────────────────────────────────
 
@@ -192,7 +193,7 @@ function Landing() {
   const [typedText, setTypedText] = useState('')
   const [isDeleting, setIsDeleting] = useState(false)
   const [chatTurns, setChatTurns] = useState<ChatTurn[]>([])
-  const [liked, setLiked] = useState<Record<string, boolean>>({})
+  const { isFavorite, toggle: toggleFavorite } = useFavorites()
   const [selectedEvent, setSelectedEvent] = useState<SearchEvent | null>(null)
   const [transitionPhase, setTransitionPhase] = useState<TransitionPhase>('idle')
   const transitionTimeouts = useRef<number[]>([])
@@ -283,7 +284,7 @@ function Landing() {
 
   const handleSearchSubmit = () => submitPrompt(query, 'search')
   const handleChatReplySubmit = () => submitPrompt(chatReply, 'chat')
-  const toggleLiked = (id: string) => setLiked((prev) => ({ ...prev, [id]: !prev[id] }))
+  const toggleLiked = (id: string) => toggleFavorite(id)
   const openOverlay = (event: SearchEvent) => setSelectedEvent(event)
   const closeOverlay = () => setSelectedEvent(null)
 
@@ -312,7 +313,7 @@ function Landing() {
           >
             <div className="px-2 pb-4">
               <div className="mx-auto max-w-[760px]">
-                <div className="inline-flex items-center gap-2 rounded-full bg-stone-100 px-4 py-2 text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-stone-500">
+                <div className="inline-flex items-center gap-2 rounded-full bg-stone-100 px-4 py-2 text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-stone-700">
                   <span className="h-2 w-2 rounded-full bg-stone-400" />
                   Recommendation chat
                 </div>
@@ -362,15 +363,18 @@ function Landing() {
                                       )}
                                       <button
                                         type="button"
-                                        onClick={() => toggleLiked(event.id)}
-                                        aria-label={liked[event.id] ? 'Remove from saved' : 'Save event'}
-                                        aria-pressed={!!liked[event.id]}
+                                        onClick={(clickEvent) => {
+                                          clickEvent.stopPropagation()
+                                          toggleLiked(event.id)
+                                        }}
+                                        aria-label={isFavorite(event.id) ? 'Remove from saved' : 'Save event'}
+                                        aria-pressed={isFavorite(event.id)}
                                         className="absolute right-3 top-3 rounded-full bg-white/90 p-2 text-stone-900 shadow-[0_6px_12px_rgba(0,0,0,0.1)]"
                                       >
                                         <Heart
                                           className="h-4 w-4"
                                           strokeWidth={2}
-                                          fill={liked[event.id] ? 'currentColor' : 'none'}
+                                          fill={isFavorite(event.id) ? 'currentColor' : 'none'}
                                         />
                                       </button>
                                     </div>
@@ -381,7 +385,7 @@ function Landing() {
                                           <p className="text-lg font-semibold tracking-tight text-black">
                                             {event.name}
                                           </p>
-                                          <p className="mt-1 text-sm text-stone-500">
+                                          <p className="mt-1 text-sm text-stone-700">
                                             {event.category} in {event.locationName}
                                           </p>
                                         </div>
@@ -405,7 +409,7 @@ function Landing() {
                               ))}
                             </div>
                           ) : (
-                            <p className="mt-3 text-sm leading-6 text-stone-500">
+                            <p className="mt-3 text-sm leading-6 text-stone-700">
                               Try refining the search with a neighborhood, category, or time of day.
                             </p>
                           )}
@@ -414,7 +418,7 @@ function Landing() {
 
                       {index === chatTurns.length - 1 && hasResults && (
                         <div className="flex justify-start">
-                          <div className="max-w-[68%] rounded-[20px] rounded-tl-[8px] bg-white px-4 py-3 text-sm leading-6 text-stone-500 shadow-[0_8px_18px_rgba(0,0,0,0.06)]">
+                          <div className="max-w-[68%] rounded-[20px] rounded-tl-[8px] bg-white px-4 py-3 text-sm leading-6 text-stone-700 shadow-[0_8px_18px_rgba(0,0,0,0.06)]">
                             Want me to make this more chill, more social, or more last-minute?
                           </div>
                         </div>
@@ -440,7 +444,7 @@ function Landing() {
                     value={chatReply}
                     onChange={(e) => setChatReply(e.target.value)}
                     placeholder="Talk with TappedIn about vibe, budget, neighborhood, or timing..."
-                    className="w-full border-0 bg-transparent px-2 text-[13px] leading-5 text-stone-700 outline-none placeholder:text-stone-400"
+                    className="w-full border-0 bg-transparent px-2 text-[13px] leading-5 text-stone-700 outline-none placeholder:text-stone-600"
                   />
                   <button
                     type="submit"
@@ -476,7 +480,7 @@ function Landing() {
               <div className="rounded-full bg-white/92 px-4 py-2 text-sm font-medium text-stone-700 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
                 Los Angeles
               </div>
-              <div className="rounded-full bg-white/92 px-4 py-2 text-sm text-stone-500 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
+              <div className="rounded-full bg-white/92 px-4 py-2 text-sm text-stone-700 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
                 Mock map
               </div>
             </div>
@@ -494,7 +498,7 @@ function Landing() {
             ))}
 
             <div className="absolute bottom-6 left-6 max-w-[280px] rounded-[22px] bg-white/92 p-4 shadow-[0_20px_45px_rgba(0,0,0,0.12)]">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-500">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-700">
                 Area snapshot
               </p>
               <p className="mt-2 text-lg font-semibold text-black">

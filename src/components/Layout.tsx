@@ -65,7 +65,25 @@ function Layout() {
             TappedIn
           </Link>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-[21px]">
+            {(() => {
+              const showHome =
+                location.pathname === '/ForYou' ||
+                location.pathname === '/profile'
+              const to = showHome ? '/' : '/ForYou'
+              const label = showHome ? 'Home' : 'For You'
+              const linkState = showHome ? { resetLanding: true } : undefined
+              return (
+                <Link
+                  to={to}
+                  state={linkState}
+                  className="inline-flex h-10.75 w-34 items-center justify-center rounded-[70px] bg-[#757575] px-5.25 py-1.75 font-semibold text-[15.4px] leading-normal text-white transition hover:opacity-90"
+                >
+                  {label}
+                </Link>
+              )
+            })()}
+
             <div className="profile-btn-wrapper" ref={popoverRef}>
               <button
                 onClick={handleProfileClick}

@@ -1,4 +1,4 @@
-import { Bookmark, Calendar, Mail, MapPin, Share2, X } from 'lucide-react'
+import { Bookmark, Calendar, ChevronLeft, Mail, MapPin, Share2, X } from 'lucide-react'
 import { Star } from 'lucide-react'
 
 type EventOverlayProps = {
@@ -36,6 +36,17 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
       }}
     >
       <div className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-y-auto rounded-[40px] bg-white shadow-[0_32px_80px_rgba(0,0,0,0.2)]">
+        {/* Back button */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Back to previous view"
+          className="absolute left-6 top-6 z-10 inline-flex h-10 items-center gap-1.5 rounded-full bg-stone-100 px-4 text-sm font-medium text-stone-700 transition hover:bg-stone-200"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          Back
+        </button>
+
         {/* Close button */}
         <button
           type="button"
@@ -46,7 +57,7 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
           <X className="h-5 w-5" />
         </button>
 
-        <div className="flex flex-col gap-8 p-10 md:flex-row md:items-start md:gap-8">
+        <div className="flex flex-col gap-8 p-10 pt-20 md:flex-row md:items-start md:gap-8">
           {/* ── Left: Description ── */}
           <div className="flex min-w-0 flex-1 flex-col gap-5">
             {/* Title row */}

@@ -20,6 +20,17 @@
 - Prefer Tailwind utility classes over inline styles. Use `clsx` (add it when needed) for conditional classes, not template strings.
 - Route screens live in `src/pages/` and are wired in `src/App.tsx` under the shared `<Layout />` route.
 
+## Reuse before creating (read this first)
+Before adding any new feature, page, or UI element, scan `src/components/` and `src/components/ui/` for an existing component that already covers the use case. The default is to reuse and extend, not duplicate.
+
+- A page that renders event cards must use `EventCard` from `src/components/EventCard.tsx`. Do not inline a new card layout.
+- The shared header/nav lives in `src/components/Layout.tsx`. Add nav-level links there, not per-page.
+- Auth UI uses `AuthModal` from `src/components/AuthModal.tsx`.
+- Event detail overlays use `EventOverlay` from `src/components/EventOverlay.tsx`.
+- Token values (colors, type, radii, spacing intent) come from `src/styles/tokens.ts`. Add a token there before hardcoding a value pulled from Figma.
+
+If an existing component is *close but not quite right*, extend it (add a prop, a variant) rather than forking a copy. If a Figma frame implies a brand-new primitive, create it once in `src/components/ui/` and reuse from there — never inline it in a page file.
+
 ## Figma MCP rules
 - Always check `src/components/ui/` for an existing primitive before creating a new one inline.
 - Always reference tokens from `src/styles/tokens.ts` once it exists — never hardcode hex colors, px spacing, or font sizes pulled from Figma.

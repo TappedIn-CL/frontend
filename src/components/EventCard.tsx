@@ -35,10 +35,16 @@ export default function EventCard({
 
         <button
           type="button"
-          onClick={onLikeToggle}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onLikeToggle?.();
+          }}
           aria-label={liked ? 'Remove from saved' : 'Save event'}
           aria-pressed={liked}
-          className="absolute top-2 right-2 p-1 text-black"
+          className={`absolute top-2 right-2 p-1 transition-colors ${
+            liked ? 'text-red-600' : 'text-black'
+          }`}
         >
           <Heart
             className="h-7 w-7"

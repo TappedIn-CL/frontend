@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Heart } from 'lucide-react'
+import { Heart, X } from 'lucide-react'
 import EventCard from '../components/EventCard'
 import { mockEvents } from '../data/mockEvents'
 import { useAuth } from '../context/AuthContext'
 import { useFavorites } from '../context/FavoritesContext'
 import { textStyles } from '../styles/tokens'
+import type { UserProfile, UserProfilePatch } from '../services/userApi'
 
 type MainTab = 'favorites' | 'settings'
 type SettingsSubTab = 'preferences' | 'demographics' | 'account'
@@ -16,15 +17,6 @@ const mockPreferences = {
   priceRange: '$ – $$',
   daysOfWeek: ['Fri', 'Sat', 'Sun'],
   notifications: { email: true, push: true, sms: false },
-}
-
-const mockDemographics = {
-  age: 21,
-  pronouns: 'he/him',
-  gender: 'Male',
-  neighborhood: 'Koreatown',
-  occupation: 'Software Engineer',
-  interests: ['Basketball', 'Coffee', 'Photography', 'Hiking'],
 }
 
 const mockAccount = {
@@ -40,7 +32,7 @@ function Profile() {
   const [tab, setTab] = useState<MainTab>('favorites')
   const [subTab, setSubTab] = useState<SettingsSubTab>('preferences')
   const navigate = useNavigate()
-  const { user, signOut } = useAuth()
+  const { user, profile, isProfileLoading, patchProfile, signOut } = useAuth()
   const { favorites, toggle, isFavorite } = useFavorites()
 
   const userEmail = user?.email ?? 'Guest'
@@ -81,6 +73,9 @@ function Profile() {
               setSubTab={setSubTab}
               userEmail={userEmail}
               onSignOut={handleSignOut}
+              profile={profile}
+              isProfileLoading={isProfileLoading}
+              onPatchProfile={patchProfile}
             />
           )}
         </div>
@@ -227,11 +222,17 @@ function SettingsView({
   setSubTab,
   userEmail,
   onSignOut,
+  profile,
+  isProfileLoading,
+  onPatchProfile,
 }: {
   subTab: SettingsSubTab
   setSubTab: (t: SettingsSubTab) => void
   userEmail: string
   onSignOut: () => void
+  profile: UserProfile | null
+  isProfileLoading: boolean
+  onPatchProfile: (patch: UserProfilePatch) => Promise<void>
 }) {
   return (
     <div className="flex flex-col gap-8">
@@ -255,7 +256,13 @@ function SettingsView({
 
       <div>
         {subTab === 'preferences' && <PreferencesPanel />}
-        {subTab === 'demographics' && <DemographicsPanel />}
+        {subTab === 'demographics' && (
+          <DemographicsPanel
+            profile={profile}
+            isLoading={isProfileLoading}
+            onPatch={onPatchProfile}
+          />
+        )}
         {subTab === 'account' && (
           <AccountPanel userEmail={userEmail} onSignOut={onSignOut} />
         )}
@@ -340,17 +347,79 @@ function PreferencesPanel() {
   )
 }
 
-function DemographicsPanel() {
-  const rows: Array<[string, string | number]> = [
-    ['Age', mockDemographics.age],
-    ['Pronouns', mockDemographics.pronouns],
-    ['Gender', mockDemographics.gender],
-    ['Neighborhood', mockDemographics.neighborhood],
-    ['Occupation', mockDemographics.occupation],
+function computeAge(dob: string | null): number | null {
+  if (!dob) return null
+  const birth = new Date(dob)
+  if (Number.isNaN(birth.getTime())) return null
+  const now = new Date()
+  let age = now.getFullYear() - birth.getFullYear()
+  const m = now.getMonth() - birth.getMonth()
+  if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age -= 1
+  return age >= 0 ? age : null
+}
+
+function DemographicsPanel({
+  profile,
+  isLoading,
+  onPatch,
+}: {
+  profile: UserProfile | null
+  isLoading: boolean
+  onPatch: (patch: UserProfilePatch) => Promise<void>
+}) {
+  const [editing, setEditing] = useState(false)
+
+  if (isLoading && !profile) {
+    return (
+      <div className="py-10 text-center text-sm text-stone-700">
+        Loading demographics…
+      </div>
+    )
+  }
+
+  if (!profile) {
+    return (
+      <div className="py-10 text-center text-sm text-stone-700">
+        Sign in to view your demographics.
+      </div>
+    )
+  }
+
+  if (editing) {
+    return (
+      <DemographicsForm
+        profile={profile}
+        onCancel={() => setEditing(false)}
+        onSave={async (patch) => {
+          await onPatch(patch)
+          setEditing(false)
+        }}
+      />
+    )
+  }
+
+  const age = computeAge(profile.date_of_birth)
+  const rows: Array<[string, string]> = [
+    ['Age', age !== null ? String(age) : '—'],
+    ['Date of birth', profile.date_of_birth ?? '—'],
+    ['Pronouns', profile.pronouns ?? '—'],
+    ['Neighborhood', profile.neighborhood ?? '—'],
+    ['Occupation', profile.occupation ?? '—'],
   ]
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className={textStyles.sectionHeading}>Demographics</h2>
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="cursor-pointer rounded-lg border border-stone-200 px-3 py-1.5 text-sm text-black hover:bg-stone-50"
+        >
+          Edit
+        </button>
+      </div>
+
       <div className="overflow-hidden rounded-2xl border border-stone-200 divide-y divide-stone-200">
         {rows.map(([label, value]) => (
           <div
@@ -364,17 +433,219 @@ function DemographicsPanel() {
       </div>
 
       <Row label="Interests">
-        <div className="flex flex-wrap gap-2">
-          {mockDemographics.interests.map((i) => (
-            <span
-              key={i}
-              className="rounded-full bg-stone-100 px-3 py-1 text-xs text-black"
+        {profile.interests && profile.interests.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {profile.interests.map((i) => (
+              <span
+                key={i}
+                className="rounded-full bg-stone-100 px-3 py-1 text-xs text-black"
+              >
+                {i}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <span className="text-sm text-stone-700">—</span>
+        )}
+      </Row>
+    </div>
+  )
+}
+
+function DemographicsForm({
+  profile,
+  onCancel,
+  onSave,
+}: {
+  profile: UserProfile
+  onCancel: () => void
+  onSave: (patch: UserProfilePatch) => Promise<void>
+}) {
+  const [dob, setDob] = useState(profile.date_of_birth ?? '')
+  const [pronouns, setPronouns] = useState(profile.pronouns ?? '')
+  const [neighborhood, setNeighborhood] = useState(profile.neighborhood ?? '')
+  const [occupation, setOccupation] = useState(profile.occupation ?? '')
+  const [interests, setInterests] = useState<string[]>(profile.interests ?? [])
+  const [interestDraft, setInterestDraft] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setDob(profile.date_of_birth ?? '')
+    setPronouns(profile.pronouns ?? '')
+    setNeighborhood(profile.neighborhood ?? '')
+    setOccupation(profile.occupation ?? '')
+    setInterests(profile.interests ?? [])
+  }, [profile])
+
+  const addInterest = (raw: string) => {
+    const trimmed = raw.trim()
+    if (!trimmed) return
+    if (interests.some((i) => i.toLowerCase() === trimmed.toLowerCase())) return
+    setInterests((prev) => [...prev, trimmed])
+    setInterestDraft('')
+  }
+
+  const removeInterest = (target: string) => {
+    setInterests((prev) => prev.filter((i) => i !== target))
+  }
+
+  const handleInterestKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault()
+      addInterest(interestDraft)
+    } else if (e.key === 'Backspace' && interestDraft === '' && interests.length) {
+      setInterests((prev) => prev.slice(0, -1))
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    const pending = interestDraft.trim()
+    const finalInterests = pending
+      ? interests.some((i) => i.toLowerCase() === pending.toLowerCase())
+        ? interests
+        : [...interests, pending]
+      : interests
+
+    const patch: UserProfilePatch = {
+      date_of_birth: dob || null,
+      pronouns: pronouns.trim() || null,
+      neighborhood: neighborhood.trim() || null,
+      occupation: occupation.trim() || null,
+      interests: finalInterests.length ? finalInterests : null,
+    }
+
+    setSubmitting(true)
+    try {
+      await onSave(patch)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save changes.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h2 className={textStyles.sectionHeading}>Edit demographics</h2>
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-stone-200 divide-y divide-stone-200">
+        <FieldRow label="Date of birth">
+          <input
+            type="date"
+            value={dob}
+            onChange={(e) => setDob(e.target.value)}
+            className="w-full rounded-md border border-stone-200 px-3 py-1.5 text-sm text-black focus:border-black focus:outline-none"
+          />
+        </FieldRow>
+        <FieldRow label="Pronouns">
+          <input
+            type="text"
+            value={pronouns}
+            onChange={(e) => setPronouns(e.target.value)}
+            placeholder="e.g. she/her"
+            className="w-full rounded-md border border-stone-200 px-3 py-1.5 text-sm text-black focus:border-black focus:outline-none"
+          />
+        </FieldRow>
+        <FieldRow label="Neighborhood">
+          <input
+            type="text"
+            value={neighborhood}
+            onChange={(e) => setNeighborhood(e.target.value)}
+            placeholder="e.g. Koreatown"
+            className="w-full rounded-md border border-stone-200 px-3 py-1.5 text-sm text-black focus:border-black focus:outline-none"
+          />
+        </FieldRow>
+        <FieldRow label="Occupation">
+          <input
+            type="text"
+            value={occupation}
+            onChange={(e) => setOccupation(e.target.value)}
+            placeholder="e.g. Software Engineer"
+            className="w-full rounded-md border border-stone-200 px-3 py-1.5 text-sm text-black focus:border-black focus:outline-none"
+          />
+        </FieldRow>
+      </div>
+
+      <Row label="Interests">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap gap-2">
+            {interests.map((i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => removeInterest(i)}
+                className="group inline-flex items-center gap-1 rounded-full bg-stone-100 px-3 py-1 text-xs text-black hover:bg-stone-200"
+                aria-label={`Remove ${i}`}
+              >
+                <span>{i}</span>
+                <X className="h-3 w-3 text-stone-700 group-hover:text-black" />
+              </button>
+            ))}
+            {interests.length === 0 && (
+              <span className="text-xs text-stone-700">
+                Add an interest below
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={interestDraft}
+              onChange={(e) => setInterestDraft(e.target.value)}
+              onKeyDown={handleInterestKeyDown}
+              placeholder="Type and press Enter…"
+              className="flex-1 rounded-md border border-stone-200 px-3 py-1.5 text-sm text-black focus:border-black focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => addInterest(interestDraft)}
+              className="cursor-pointer rounded-lg border border-stone-200 px-3 py-1.5 text-sm text-black hover:bg-stone-50"
             >
-              {i}
-            </span>
-          ))}
+              Add
+            </button>
+          </div>
         </div>
       </Row>
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
+      <div className="flex items-center justify-end gap-3">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={submitting}
+          className="cursor-pointer rounded-[70px] border border-stone-300 bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-stone-100 disabled:opacity-60"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="cursor-pointer rounded-[70px] bg-black px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
+        >
+          {submitting ? 'Saving…' : 'Save changes'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function FieldRow({
+  label,
+  children,
+}: {
+  label: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-2 px-5 py-3 text-sm sm:flex-row sm:items-center sm:gap-6">
+      <div className="w-40 shrink-0 text-stone-700">{label}</div>
+      <div className="flex-1">{children}</div>
     </div>
   )
 }

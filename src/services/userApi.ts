@@ -92,6 +92,45 @@ export async function updateProfile(
   return patch
 }
 
+export type UserPreferences = {
+  vibes: string[]
+  radiusMiles: number | null
+  priceRange: string
+  daysOfWeek: string[]
+  notifications: { email: boolean; push: boolean; sms: boolean }
+}
+
+export const emptyPreferences: UserPreferences = {
+  vibes: [],
+  radiusMiles: null,
+  priceRange: '',
+  daysOfWeek: [],
+  notifications: { email: false, push: false, sms: false },
+}
+
+const PREFS_KEY = 'tappedin:preferences'
+
+export function readPreferencesLocal(): UserPreferences {
+  if (typeof window === 'undefined') return { ...emptyPreferences }
+  try {
+    const raw = window.localStorage.getItem(PREFS_KEY)
+    if (!raw) return { ...emptyPreferences }
+    const parsed = JSON.parse(raw)
+    return { ...emptyPreferences, ...parsed }
+  } catch {
+    return { ...emptyPreferences }
+  }
+}
+
+export function writePreferencesLocal(prefs: UserPreferences) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs))
+  } catch {
+    // ignore
+  }
+}
+
 const FAVORITES_KEY = 'tappedin:favorites'
 
 export function readFavoritesLocal(): string[] {

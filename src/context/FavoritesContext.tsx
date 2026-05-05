@@ -7,70 +7,110 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-
-const STORAGE_KEY = 'tappedin:favorites'
+import { useAuth } from './AuthContext'
+import { useAuthPrompt } from './AuthPromptContext'
+import {
+  fetchFavorites,
+  readFavoritesLocal,
+  saveFavorite,
+  unsaveFavorite,
+  writeFavoritesLocal,
+} from '../services/userApi'
 
 type FavoritesContextValue = {
   favorites: ReadonlySet<string>
   isFavorite: (id: string) => boolean
-  toggle: (id: string) => void
-  add: (id: string) => void
-  remove: (id: string) => void
+  /** Returns true if the toggle was applied; false if the user must sign in first. */
+  toggle: (id: string) => boolean
+  add: (id: string) => boolean
+  remove: (id: string) => boolean
   count: number
 }
 
 const FavoritesContext = createContext<FavoritesContextValue | null>(null)
 
-function loadInitial(): Set<string> {
-  if (typeof window === 'undefined') return new Set()
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return new Set()
-    const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) return new Set(parsed.map(String))
-    return new Set()
-  } catch {
-    return new Set()
-  }
-}
-
 export function FavoritesProvider({ children }: { children: ReactNode }) {
-  const [favorites, setFavorites] = useState<Set<string>>(loadInitial)
+  const { user } = useAuth()
+  const { promptSignIn } = useAuthPrompt()
+  const [favorites, setFavorites] = useState<Set<string>>(() => new Set())
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...favorites]))
-    } catch {
-      // ignore quota errors
+    if (!user) {
+      setFavorites(new Set())
+      return
     }
-  }, [favorites])
 
-  const toggle = useCallback((id: string) => {
-    setFavorites((prev) => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
-  }, [])
+    setFavorites(new Set(readFavoritesLocal()))
 
-  const add = useCallback((id: string) => {
-    setFavorites((prev) => {
-      if (prev.has(id)) return prev
-      const next = new Set(prev)
-      next.add(id)
-      return next
+    let cancelled = false
+    void fetchFavorites().then((server) => {
+      if (cancelled || server === null) return
+      setFavorites(new Set(server))
     })
-  }, [])
+    return () => {
+      cancelled = true
+    }
+  }, [user])
 
-  const remove = useCallback((id: string) => {
-    setFavorites((prev) => {
-      if (!prev.has(id)) return prev
-      const next = new Set(prev)
-      next.delete(id)
-      return next
-    })
-  }, [])
+  useEffect(() => {
+    if (!user) return
+    writeFavoritesLocal(favorites)
+  }, [favorites, user])
+
+  const requireAuth = useCallback((): boolean => {
+    if (!user) {
+      promptSignIn('main')
+      return false
+    }
+    return true
+  }, [user, promptSignIn])
+
+  const add = useCallback(
+    (id: string) => {
+      if (!requireAuth()) return false
+      setFavorites((prev) => {
+        if (prev.has(id)) return prev
+        const next = new Set(prev)
+        next.add(id)
+        return next
+      })
+      void saveFavorite(id)
+      return true
+    },
+    [requireAuth],
+  )
+
+  const remove = useCallback(
+    (id: string) => {
+      if (!requireAuth()) return false
+      setFavorites((prev) => {
+        if (!prev.has(id)) return prev
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
+      void unsaveFavorite(id)
+      return true
+    },
+    [requireAuth],
+  )
+
+  const toggle = useCallback(
+    (id: string) => {
+      if (!requireAuth()) return false
+      const isCurrentlyFav = favorites.has(id)
+      setFavorites((prev) => {
+        const next = new Set(prev)
+        if (next.has(id)) next.delete(id)
+        else next.add(id)
+        return next
+      })
+      if (isCurrentlyFav) void unsaveFavorite(id)
+      else void saveFavorite(id)
+      return true
+    },
+    [requireAuth, favorites],
+  )
 
   const value = useMemo<FavoritesContextValue>(
     () => ({

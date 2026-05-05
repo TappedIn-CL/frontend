@@ -9,6 +9,12 @@ import {
 } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '../services/supabaseClient'
+import {
+  getProfile,
+  updateProfile,
+  type UserProfile,
+  type UserProfilePatch,
+} from '../services/userApi'
 
 type AuthContextValue = {
   session: Session | null
@@ -16,6 +22,10 @@ type AuthContextValue = {
   isLoading: boolean
   /** JWT access token for the current session (use for `Authorization: Bearer`). */
   accessToken: string | null
+  profile: UserProfile | null
+  isProfileLoading: boolean
+  refreshProfile: () => Promise<void>
+  patchProfile: (patch: UserProfilePatch) => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -25,6 +35,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [isProfileLoading, setIsProfileLoading] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -49,8 +61,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const refreshProfile = useCallback(async () => {
+    if (!user) {
+      setProfile(null)
+      return
+    }
+    setIsProfileLoading(true)
+    try {
+      const next = await getProfile(user.id, user.email ?? '')
+      setProfile(next)
+    } finally {
+      setIsProfileLoading(false)
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (!user) {
+      setProfile(null)
+      return
+    }
+    void refreshProfile()
+  }, [user, refreshProfile])
+
+  const patchProfile = useCallback(
+    async (patch: UserProfilePatch) => {
+      setProfile((prev) => (prev ? { ...prev, ...patch } : prev))
+      await updateProfile(patch)
+    },
+    [],
+  )
+
   const signOut = useCallback(async () => {
     await supabase.auth.signOut()
+    setProfile(null)
   }, [])
 
   const value = useMemo<AuthContextValue>(
@@ -59,9 +102,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       isLoading,
       accessToken: session?.access_token ?? null,
+      profile,
+      isProfileLoading,
+      refreshProfile,
+      patchProfile,
       signOut,
     }),
-    [session, user, isLoading, signOut],
+    [session, user, isLoading, profile, isProfileLoading, refreshProfile, patchProfile, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

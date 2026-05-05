@@ -5,6 +5,7 @@ import AuthModal from '../components/AuthModal'
 import EventOverlay from '../components/EventOverlay'
 import { mockEvents } from '../data/mockEvents'
 import { useFavorites } from '../context/FavoritesContext'
+import { runAgentSearch } from '../features/search/agentSearch'
 
 // ─── constants ───────────────────────────────────────────────────────────────
 
@@ -184,6 +185,27 @@ function SearchBarShell({
   )
 }
 
+// ─── skeleton ────────────────────────────────────────────────────────────────
+
+function ResultCardSkeleton() {
+  return (
+    <div className="overflow-hidden rounded-[22px] bg-white shadow-[0_10px_24px_rgba(0,0,0,0.08)]">
+      <div className="grid gap-0 sm:grid-cols-[180px_minmax(0,1fr)]">
+        <div className="h-[160px] animate-pulse bg-stone-200 sm:h-full" />
+        <div className="flex flex-col gap-3 p-4">
+          <div className="h-5 w-2/3 animate-pulse rounded-md bg-stone-200" />
+          <div className="h-4 w-1/3 animate-pulse rounded-md bg-stone-200" />
+          <div className="space-y-2">
+            <div className="h-3 w-full animate-pulse rounded bg-stone-100" />
+            <div className="h-3 w-5/6 animate-pulse rounded bg-stone-100" />
+          </div>
+          <div className="h-3 w-1/2 animate-pulse rounded bg-stone-100" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ─── component ────────────────────────────────────────────────────────────────
 
 function Landing() {
@@ -261,7 +283,8 @@ function Landing() {
   }
 
   const runMockSearch = (searchQuery: string): Promise<SearchEvent[]> =>
-    Promise.resolve(getFilteredEvents(searchQuery))
+    // Artificial delay so the loading skeleton is visible during development
+    new Promise((resolve) => setTimeout(() => resolve(getFilteredEvents(searchQuery)), 400))
 
   const submitPrompt = async (nextPrompt: string, source: 'search' | 'chat') => {
     const trimmed = nextPrompt.trim()
@@ -291,17 +314,20 @@ function Landing() {
     if (source === 'search') setQuery('')
     else setChatReply('')
 
-    try {
-      const results = await runMockSearch(trimmed)
-      setChatTurns((prev) =>
-        prev.map((t) => (t.id === turnId ? { ...t, results, isLoading: false, phase: undefined } : t)),
-      )
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Something went wrong.'
-      setChatTurns((prev) =>
-        prev.map((t) => (t.id === turnId ? { ...t, isLoading: false, error: message, phase: undefined } : t)),
-      )
-    }
+    await runAgentSearch(
+      { query: trimmed },
+      {
+        onResults: (results) =>
+          setChatTurns((prev) =>
+            prev.map((t) => (t.id === turnId ? { ...t, results, isLoading: false, phase: undefined } : t)),
+          ),
+        onError: (message) =>
+          setChatTurns((prev) =>
+            prev.map((t) => (t.id === turnId ? { ...t, isLoading: false, error: message, phase: undefined } : t)),
+          ),
+      },
+      runMockSearch,
+    )
   }
 
   const handleSearchSubmit = () => submitPrompt(query, 'search')
@@ -361,19 +387,23 @@ function Landing() {
                       <div className="flex justify-start">
                         <div className="max-w-[88%] rounded-[24px] rounded-tl-[8px] bg-[#f6f2ea] px-5 py-4 text-sm text-stone-700 shadow-[0_12px_28px_rgba(0,0,0,0.06)]">
                           {turn.isLoading ? (
-                            <p className="text-[15px] leading-6 text-stone-500">{turn.phase ?? 'Searching events...'}</p>
+                            <>
+                              <p className="text-[15px] leading-6 text-stone-500">{turn.phase ?? 'Searching events...'}</p>
+                              <div className="mt-4 space-y-3">
+                                <ResultCardSkeleton />
+                                <ResultCardSkeleton />
+                                <ResultCardSkeleton />
+                              </div>
+                            </>
                           ) : turn.error ? (
                             <p className="text-[15px] leading-6 text-red-600">{turn.error}</p>
-                          ) : (
+                          ) : hasResults ? (
                             <>
                               <p className="text-[15px] leading-6 text-stone-700">
-                                {hasResults
-                                  ? `Here are some "${label}" event recommendations that feel like a good match so far.`
-                                  : `I couldn't find a strong match for "${label}" yet, but we can keep refining it together.`}
+                                {`Here are some "${label}" event recommendations that feel like a good match so far.`}
                               </p>
 
-                              {hasResults ? (
-                                <div className="mt-4 space-y-3">
+                              <div className="mt-4 space-y-3">
                                   {turn.results.slice(0, 3).map((event) => (
                                     <div
                                       key={event.id}
@@ -436,12 +466,12 @@ function Landing() {
                                     </div>
                                   ))}
                                 </div>
-                              ) : (
-                                <p className="mt-3 text-sm leading-6 text-stone-700">
-                                  Try refining the search with a neighborhood, category, or time of day.
-                                </p>
-                              )}
                             </>
+                          ) : (
+                            // Empty state: search completed with zero results
+                            <p className="text-[15px] leading-6 text-stone-500">
+                              No events match. Try removing a filter or expanding your distance.
+                            </p>
                           )}
                         </div>
                       </div>

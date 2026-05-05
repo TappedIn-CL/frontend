@@ -9,9 +9,8 @@ import { useFavorites } from '../context/FavoritesContext'
 // ─── constants ───────────────────────────────────────────────────────────────
 
 const moodTags = [
-  'Chill', 'Hype', 'Confident', 'Fearless', 'Nostalgic', 'Spontaneous',
-  'Minimal', 'Dreamy', 'Mellow', 'Cozy', 'Fun', 'Artsy',
-  'Friendly', 'Energetic', 'Social', 'Outdoors',
+  'Chill', 'Hype', 'Creative', 'Adventurous', 'Foodie', 'Music',
+  'Nightlife', 'Comedy', 'Wellness', 'Solo', 'Date Night', 'With Friends',
 ] as const
 
 const rotatingPhrases = [

@@ -5,13 +5,13 @@ import AuthModal from '../components/AuthModal'
 import EventOverlay from '../components/EventOverlay'
 import { mockEvents } from '../data/mockEvents'
 import { useFavorites } from '../context/FavoritesContext'
+import { runAgentSearch } from '../features/search/agentSearch'
 
 // ─── constants ───────────────────────────────────────────────────────────────
 
 const moodTags = [
-  'Chill', 'Hype', 'Confident', 'Fearless', 'Nostalgic', 'Spontaneous',
-  'Minimal', 'Dreamy', 'Mellow', 'Cozy', 'Fun', 'Artsy',
-  'Friendly', 'Energetic', 'Social', 'Outdoors',
+  'Chill', 'Hype', 'Creative', 'Adventurous', 'Foodie', 'Music',
+  'Nightlife', 'Comedy', 'Wellness', 'Solo', 'Date Night', 'With Friends',
 ] as const
 
 const rotatingPhrases = [
@@ -46,6 +46,9 @@ type ChatTurn = {
   id: number
   query: string
   results: SearchEvent[]
+  isLoading?: boolean
+  phase?: string
+  error?: string
 }
 
 type TransitionPhase = 'idle' | 'docking' | 'chat' | 'map'
@@ -182,6 +185,27 @@ function SearchBarShell({
   )
 }
 
+// ─── skeleton ────────────────────────────────────────────────────────────────
+
+function ResultCardSkeleton() {
+  return (
+    <div className="overflow-hidden rounded-[22px] bg-white shadow-[0_10px_24px_rgba(0,0,0,0.08)]">
+      <div className="grid gap-0 sm:grid-cols-[180px_minmax(0,1fr)]">
+        <div className="h-[160px] animate-pulse bg-stone-200 sm:h-full" />
+        <div className="flex flex-col gap-3 p-4">
+          <div className="h-5 w-2/3 animate-pulse rounded-md bg-stone-200" />
+          <div className="h-4 w-1/3 animate-pulse rounded-md bg-stone-200" />
+          <div className="space-y-2">
+            <div className="h-3 w-full animate-pulse rounded bg-stone-100" />
+            <div className="h-3 w-5/6 animate-pulse rounded bg-stone-100" />
+          </div>
+          <div className="h-3 w-1/2 animate-pulse rounded bg-stone-100" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ─── component ────────────────────────────────────────────────────────────────
 
 function Landing() {
@@ -258,15 +282,24 @@ function Landing() {
     )
   }
 
-  const submitPrompt = (nextPrompt: string, source: 'search' | 'chat') => {
+  const runMockSearch = (searchQuery: string): Promise<SearchEvent[]> =>
+    // Artificial delay so the loading skeleton is visible during development
+    new Promise((resolve) => setTimeout(() => resolve(getFilteredEvents(searchQuery)), 400))
+
+  const submitPrompt = async (nextPrompt: string, source: 'search' | 'chat') => {
     const trimmed = nextPrompt.trim()
     if (!trimmed) return
 
     transitionTimeouts.current.forEach((id) => window.clearTimeout(id))
     transitionTimeouts.current = []
 
+    const turnId = Date.now()
     const isFirstTurn = chatTurns.length === 0
-    setChatTurns((prev) => [...prev, { id: Date.now(), query: trimmed, results: getFilteredEvents(trimmed) }])
+
+    setChatTurns((prev) => [
+      ...prev,
+      { id: turnId, query: trimmed, results: [], isLoading: true, phase: 'Searching events...' },
+    ])
 
     if (isFirstTurn) {
       setTransitionPhase('docking')
@@ -280,6 +313,21 @@ function Landing() {
 
     if (source === 'search') setQuery('')
     else setChatReply('')
+
+    await runAgentSearch(
+      { query: trimmed },
+      {
+        onResults: (results) =>
+          setChatTurns((prev) =>
+            prev.map((t) => (t.id === turnId ? { ...t, results, isLoading: false, phase: undefined } : t)),
+          ),
+        onError: (message) =>
+          setChatTurns((prev) =>
+            prev.map((t) => (t.id === turnId ? { ...t, isLoading: false, error: message, phase: undefined } : t)),
+          ),
+      },
+      runMockSearch,
+    )
   }
 
   const handleSearchSubmit = () => submitPrompt(query, 'search')
@@ -338,79 +386,91 @@ function Landing() {
                       {/* Assistant reply */}
                       <div className="flex justify-start">
                         <div className="max-w-[88%] rounded-[24px] rounded-tl-[8px] bg-[#f6f2ea] px-5 py-4 text-sm text-stone-700 shadow-[0_12px_28px_rgba(0,0,0,0.06)]">
-                          <p className="text-[15px] leading-6 text-stone-700">
-                            {hasResults
-                              ? `Here are some "${label}" event recommendations that feel like a good match so far.`
-                              : `I couldn't find a strong match for "${label}" yet, but we can keep refining it together.`}
-                          </p>
+                          {turn.isLoading ? (
+                            <>
+                              <p className="text-[15px] leading-6 text-stone-500">{turn.phase ?? 'Searching events...'}</p>
+                              <div className="mt-4 space-y-3">
+                                <ResultCardSkeleton />
+                                <ResultCardSkeleton />
+                                <ResultCardSkeleton />
+                              </div>
+                            </>
+                          ) : turn.error ? (
+                            <p className="text-[15px] leading-6 text-red-600">{turn.error}</p>
+                          ) : hasResults ? (
+                            <>
+                              <p className="text-[15px] leading-6 text-stone-700">
+                                {`Here are some "${label}" event recommendations that feel like a good match so far.`}
+                              </p>
 
-                          {hasResults ? (
-                            <div className="mt-4 space-y-3">
-                              {turn.results.slice(0, 3).map((event) => (
-                                <div
-                                  key={event.id}
-                                  onClick={() => openOverlay(event)}
-                                  className="overflow-hidden rounded-[22px] bg-white shadow-[0_10px_24px_rgba(0,0,0,0.08)] cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_rgba(0,0,0,0.14)] hover:ring-1 hover:ring-stone-200 active:scale-[0.99]"
-                                >
-                                  <div className="grid gap-0 sm:grid-cols-[180px_minmax(0,1fr)]">
-                                    <div className="relative h-[160px] bg-stone-200 sm:h-full">
-                                      {event.imageUrl && (
-                                        <img
-                                          src={event.imageUrl}
-                                          alt={event.name}
-                                          className="h-full w-full object-cover"
-                                        />
-                                      )}
-                                      <button
-                                        type="button"
-                                        onClick={(clickEvent) => {
-                                          clickEvent.stopPropagation()
-                                          toggleLiked(event.id)
-                                        }}
-                                        aria-label={isFavorite(event.id) ? 'Remove from saved' : 'Save event'}
-                                        aria-pressed={isFavorite(event.id)}
-                                        className="absolute right-3 top-3 rounded-full bg-white/90 p-2 text-stone-900 shadow-[0_6px_12px_rgba(0,0,0,0.1)]"
-                                      >
-                                        <Heart
-                                          className="h-4 w-4"
-                                          strokeWidth={2}
-                                          fill={isFavorite(event.id) ? 'currentColor' : 'none'}
-                                        />
-                                      </button>
-                                    </div>
-
-                                    <div className="flex flex-col gap-3 p-4">
-                                      <div className="flex items-start justify-between gap-4">
-                                        <div>
-                                          <p className="text-lg font-semibold tracking-tight text-black">
-                                            {event.name}
-                                          </p>
-                                          <p className="mt-1 text-sm text-stone-700">
-                                            {event.category} in {event.locationName}
-                                          </p>
+                              <div className="mt-4 space-y-3">
+                                  {turn.results.slice(0, 3).map((event) => (
+                                    <div
+                                      key={event.id}
+                                      onClick={() => openOverlay(event)}
+                                      className="overflow-hidden rounded-[22px] bg-white shadow-[0_10px_24px_rgba(0,0,0,0.08)] cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_32px_rgba(0,0,0,0.14)] hover:ring-1 hover:ring-stone-200 active:scale-[0.99]"
+                                    >
+                                      <div className="grid gap-0 sm:grid-cols-[180px_minmax(0,1fr)]">
+                                        <div className="relative h-[160px] bg-stone-200 sm:h-full">
+                                          {event.imageUrl && (
+                                            <img
+                                              src={event.imageUrl}
+                                              alt={event.name}
+                                              className="h-full w-full object-cover"
+                                            />
+                                          )}
+                                          <button
+                                            type="button"
+                                            onClick={(clickEvent) => {
+                                              clickEvent.stopPropagation()
+                                              toggleLiked(event.id)
+                                            }}
+                                            aria-label={isFavorite(event.id) ? 'Remove from saved' : 'Save event'}
+                                            aria-pressed={isFavorite(event.id)}
+                                            className="absolute right-3 top-3 rounded-full bg-white/90 p-2 text-stone-900 shadow-[0_6px_12px_rgba(0,0,0,0.1)]"
+                                          >
+                                            <Heart
+                                              className="h-4 w-4"
+                                              strokeWidth={2}
+                                              fill={isFavorite(event.id) ? 'currentColor' : 'none'}
+                                            />
+                                          </button>
                                         </div>
-                                        <div className="flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-700">
-                                          <Star className="h-3.5 w-3.5 fill-current" strokeWidth={0} />
-                                          {event.recommendationScore.toFixed(1)}
+
+                                        <div className="flex flex-col gap-3 p-4">
+                                          <div className="flex items-start justify-between gap-4">
+                                            <div>
+                                              <p className="text-lg font-semibold tracking-tight text-black">
+                                                {event.name}
+                                              </p>
+                                              <p className="mt-1 text-sm text-stone-700">
+                                                {event.category} in {event.locationName}
+                                              </p>
+                                            </div>
+                                            <div className="flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-700">
+                                              <Star className="h-3.5 w-3.5 fill-current" strokeWidth={0} />
+                                              {event.recommendationScore.toFixed(1)}
+                                            </div>
+                                          </div>
+
+                                          <p className="text-sm leading-6 text-stone-600">
+                                            {event.description}
+                                          </p>
+
+                                          <div className="space-y-1 text-sm text-stone-600">
+                                            <p>{event.time} | {event.date}</p>
+                                            <p>{event.address}</p>
+                                          </div>
                                         </div>
                                       </div>
-
-                                      <p className="text-sm leading-6 text-stone-600">
-                                        {event.description}
-                                      </p>
-
-                                      <div className="space-y-1 text-sm text-stone-600">
-                                        <p>{event.time} | {event.date}</p>
-                                        <p>{event.address}</p>
-                                      </div>
                                     </div>
-                                  </div>
+                                  ))}
                                 </div>
-                              ))}
-                            </div>
+                            </>
                           ) : (
-                            <p className="mt-3 text-sm leading-6 text-stone-700">
-                              Try refining the search with a neighborhood, category, or time of day.
+                            // Empty state: search completed with zero results
+                            <p className="text-[15px] leading-6 text-stone-500">
+                              No events match. Try removing a filter or expanding your distance.
                             </p>
                           )}
                         </div>

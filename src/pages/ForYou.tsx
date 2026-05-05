@@ -14,6 +14,9 @@ type Card = {
   date: string;
   address: string;
   imageUrl?: string;
+  description?: string;
+  vibe_tags?: string[];
+  special_tags?: string[];
 };
 
 const sourceCards: Card[] = mockEvents.map((event, idx) => ({
@@ -24,6 +27,9 @@ const sourceCards: Card[] = mockEvents.map((event, idx) => ({
   date: "04/22/2026",
   address: "330 De Neve Dr, Los Angeles, CA 90024",
   imageUrl: event.images?.[0],
+  description: event.longDescription ?? event.description,
+  vibe_tags: event.vibe_tags,
+  special_tags: event.special_tags,
 }));
 
 const repeated = (offset: number, count = 4): Card[] =>

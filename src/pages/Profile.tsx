@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Heart, X } from 'lucide-react'
+import { Heart, LogOut, X } from 'lucide-react'
 import EventCard from '../components/EventCard'
 import { mockEvents } from '../data/mockEvents'
 import { useAuth } from '../context/AuthContext'
@@ -90,13 +90,6 @@ const LA_NEIGHBORHOODS = [
   'Woodland Hills',
 ] as const
 
-const mockAccount = {
-  username: 'kylewxng',
-  legalName: 'Kyle Wong',
-  phone: '+1 (213) 555-0199',
-  colorMode: 'System',
-}
-
 const ATTENDED_COUNT = 0
 
 function Profile() {
@@ -107,7 +100,7 @@ function Profile() {
   const { favorites, toggle, isFavorite } = useFavorites()
 
   const userEmail = user?.email ?? 'Guest'
-  const username = user?.email?.split('@')[0] ?? 'Username'
+  const username = profile?.username ?? user?.email?.split('@')[0] ?? 'Username'
   const avatar = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(userEmail)}`
 
   const favoriteEvents = mockEvents.filter((event) =>
@@ -122,12 +115,22 @@ function Profile() {
   return (
     <div className="bg-white">
       <div className="mx-auto max-w-[1283px] px-15 py-10">
-        <ProfileHero
-          username={username}
-          avatar={avatar}
-          favoritesCount={favorites.size}
-          attendedCount={ATTENDED_COUNT}
-        />
+        <div className="flex items-start justify-between">
+          <ProfileHero
+            username={username}
+            avatar={avatar}
+            favoritesCount={favorites.size}
+            attendedCount={ATTENDED_COUNT}
+          />
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="flex items-center gap-2 cursor-pointer rounded-[70px] border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-100 hover:text-black"
+          >
+            <LogOut className="h-4 w-4" />
+            Sign out
+          </button>
+        </div>
 
         <MainTabs tab={tab} setTab={setTab} />
 
@@ -340,7 +343,7 @@ function SettingsView({
           />
         )}
         {subTab === 'account' && (
-          <AccountPanel userEmail={userEmail} onSignOut={onSignOut} />
+          <AccountPanel userEmail={userEmail} onSignOut={onSignOut} profile={profile} />
         )}
       </div>
     </div>
@@ -530,7 +533,7 @@ function PreferencesForm({
       prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d],
     )
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError(null)
     const pending = vibeDraft.trim()
@@ -813,7 +816,7 @@ function DemographicsForm({
     setOccupation(profile.occupation ?? '')
   }, [profile])
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError(null)
 
@@ -917,33 +920,35 @@ function FieldRow({
 function AccountPanel({
   userEmail,
   onSignOut,
+  profile,
 }: {
   userEmail: string
   onSignOut: () => void
+  profile: UserProfile | null
 }) {
   return (
     <div className="space-y-8">
       <div className="overflow-hidden rounded-2xl border border-stone-200 divide-y divide-stone-200 bg-white">
-        <SettingRow label="Email" value={userEmail} actionLabel="Change" />
+        <SettingRow label="Email" value={profile?.email ?? userEmail} actionLabel="Change" />
         <SettingRow
           label="Username"
-          value={mockAccount.username}
+          value={profile?.username ?? '—'}
           actionLabel="Change"
         />
         <SettingRow
           label="Legal name"
-          value={mockAccount.legalName}
+          value="—"
           actionLabel="Edit"
         />
         <SettingRow
           label="Phone number"
-          value={mockAccount.phone}
+          value="—"
           actionLabel="Edit"
         />
         <SettingRow label="Password" value="••••••••" actionLabel="Change" />
         <SettingRow
           label="Color mode"
-          value={mockAccount.colorMode}
+          value="System"
           actionLabel="Change"
         />
       </div>

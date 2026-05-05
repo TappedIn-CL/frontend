@@ -37,6 +37,8 @@ type SearchEvent = {
   category: string
   description: string
   tags: string[]
+  vibe_tags?: string[]
+  special_tags?: string[]
   locationName: string
   priceLabel: string
   marker: { top: string; left: string }
@@ -67,6 +69,8 @@ const searchEvents: SearchEvent[] = [
     category: 'Social',
     description: 'A mellow rooftop social with city views and easy conversation.',
     tags: ['rooftop', 'relaxing', 'social', 'sunset'],
+    vibe_tags: ['chill', 'social'],
+    special_tags: ['21+', 'Rooftop'],
     locationName: 'Westwood',
     priceLabel: '$24',
     marker: { top: '26%', left: '34%' },
@@ -82,6 +86,8 @@ const searchEvents: SearchEvent[] = [
     category: 'Nightlife',
     description: 'An upbeat downtown set with dancing, lounge seating, and skyline views.',
     tags: ['dj', 'nightlife', 'music', 'downtown'],
+    vibe_tags: ['hype', 'energetic'],
+    special_tags: ['21+', 'Late Night'],
     locationName: 'DTLA',
     priceLabel: '$32',
     marker: { top: '52%', left: '57%' },
@@ -97,6 +103,8 @@ const searchEvents: SearchEvent[] = [
     category: 'Wellness',
     description: 'Soft lighting, guided breathwork, and a low-key post-session hang.',
     tags: ['wellness', 'relaxing', 'self-care', 'sound bath'],
+    vibe_tags: ['chill', 'intimate'],
+    special_tags: ['All Ages', 'Limited Capacity'],
     locationName: 'West Hollywood',
     priceLabel: '$18',
     marker: { top: '33%', left: '46%' },
@@ -112,6 +120,8 @@ const searchEvents: SearchEvent[] = [
     category: 'Food',
     description: 'Three cafe stops, easy walking, and a social Saturday morning pace.',
     tags: ['coffee', 'food', 'weekend', 'arts district'],
+    vibe_tags: ['social', 'creative'],
+    special_tags: ['Free Entry', 'Dog Friendly'],
     locationName: 'Arts District',
     priceLabel: '$12',
     marker: { top: '58%', left: '61%' },
@@ -127,6 +137,8 @@ const searchEvents: SearchEvent[] = [
     category: 'Fitness',
     description: 'A social oceanfront run followed by smoothies and conversation.',
     tags: ['fitness', 'outdoors', 'run club', 'social'],
+    vibe_tags: ['energetic', 'social'],
+    special_tags: ['Free', 'All Paces Welcome'],
     locationName: 'Venice',
     priceLabel: 'Free',
     marker: { top: '72%', left: '22%' },
@@ -142,6 +154,8 @@ const searchEvents: SearchEvent[] = [
     category: 'Outdoors',
     description: 'Blankets, acoustic music, and a casual golden-hour meetup.',
     tags: ['outdoors', 'sunset', 'picnic', 'relaxing'],
+    vibe_tags: ['chill', 'social'],
+    special_tags: ['All Ages', 'BYO Food & Drinks'],
     locationName: 'Silver Lake',
     priceLabel: '$10',
     marker: { top: '40%', left: '54%' },

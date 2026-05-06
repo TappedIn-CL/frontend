@@ -1,23 +1,29 @@
+import { useEffect, useState } from 'react'
 import { Bookmark, Calendar, ChevronLeft, Mail, MapPin, Share2, X } from 'lucide-react'
 import { Star } from 'lucide-react'
+import api from '../api'
 
-type EventOverlayProps = {
-  event: {
-    name: string
-    time: string
-    date: string
-    address: string
-    recommendationScore: number
-    imageUrl?: string
-  }
-  onClose: () => void
+export type EventOverlayEvent = {
+  id?: string | number
+  name: string
+  time: string
+  date: string
+  address: string
+  recommendationScore: number
+  imageUrl?: string
+  description?: string
+  vibe_tags?: string[]
+  special_tags?: string[]
 }
 
-const FILLER_DESCRIPTION =
-  'Description of event... Lorem ipsum dolor sit amet consectetur adipiscing elit. Quisque faucibus ex sapien vitae pellentesque sem placerat. In id cursus mi pretium tellus duis convallis. Tempus leo eu aenean sed diam urna tempor. Pulvinar vivamus fringilla lacus nec metus bibendum egestas. Iaculis massa nisl malesuada lacinia integer nunc posuere. Ut hendrerit semper vel class aptent taciti sociosqu. Ad litora torquent per conubia nostra inceptos himenaeos.'
+type FullEventData = EventOverlayEvent & {
+  longDescription?: string
+}
 
-const FILLER_DESCRIPTION_2 =
-  'Lorem ipsum dolor sit amet consectetur adipiscing elit. Quisque faucibus ex sapien vitae pellentesque sem placerat. In id cursus mi pretium tellus duis convallis. Tempus leo eu aenean sed diam urna tempor. Pulvinar vivamus fringilla lacus nec metus bibendum egestas. Iaculis massa nisl malesuada lacinia integer nunc posuere. Ut hendrerit semper vel class aptent taciti sociosqu. Ad litora torquent per conubia nostra inceptos himenaeos.'
+type EventOverlayProps = {
+  event: EventOverlayEvent
+  onClose: () => void
+}
 
 function splitAddress(address: string): [string, string] {
   const idx = address.indexOf(',')
@@ -26,7 +32,25 @@ function splitAddress(address: string): [string, string] {
 }
 
 export default function EventOverlay({ event, onClose }: EventOverlayProps) {
-  const [street, cityState] = splitAddress(event.address)
+  const [fullData, setFullData] = useState<FullEventData>(event)
+
+  useEffect(() => {
+    setFullData(event)
+    if (!event.id) return
+    api
+      .get<FullEventData>(`/events/${event.id}`)
+      .then(({ data }) => {
+        if (data && typeof data === 'object') {
+          setFullData((prev) => ({ ...prev, ...data }))
+        }
+      })
+      .catch(() => {
+        // backend not ready — fall through to props data
+      })
+  }, [event.id])
+
+  const [street, cityState] = splitAddress(fullData.address)
+  const description = fullData.longDescription ?? fullData.description
 
   return (
     <div
@@ -63,7 +87,7 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
             {/* Title row */}
             <div className="flex items-start justify-between gap-4">
               <h2 className="font-[Geist,Inter,sans-serif] text-[2rem] font-bold leading-tight text-black md:text-[2.5rem]">
-                {event.name}
+                {fullData.name}
               </h2>
               <Bookmark className="mt-1 h-9 w-9 shrink-0 stroke-[#1E1E1E]" strokeWidth={2.5} />
             </div>
@@ -72,9 +96,31 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
             <div className="flex items-center gap-1.5">
               <Star className="h-5 w-5 fill-current text-black" strokeWidth={0} />
               <span className="text-base font-semibold text-black">
-                {event.recommendationScore.toFixed(1)} / 10
+                {fullData.recommendationScore.toFixed(1)} / 10
               </span>
             </div>
+
+            {/* Vibe + Special tags */}
+            {((fullData.vibe_tags?.length ?? 0) > 0 || (fullData.special_tags?.length ?? 0) > 0) && (
+              <div className="flex flex-wrap gap-2">
+                {fullData.vibe_tags?.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700 capitalize"
+                  >
+                    {tag}
+                  </span>
+                ))}
+                {fullData.special_tags?.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
 
             {/* Time + Location */}
             <div className="flex flex-wrap items-start gap-6">
@@ -82,8 +128,8 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
               <div className="flex items-center gap-2.5">
                 <Calendar className="h-10 w-10 shrink-0 stroke-[#1E1E1E]" strokeWidth={2} />
                 <div className="flex flex-col gap-1">
-                  <span className="text-[1.1rem] font-medium text-black">{event.date}</span>
-                  <span className="text-[0.95rem] font-medium text-[#4F4F4F]">{event.time}</span>
+                  <span className="text-[1.1rem] font-medium text-black">{fullData.date}</span>
+                  <span className="text-[0.95rem] font-medium text-[#4F4F4F]">{fullData.time}</span>
                 </div>
               </div>
 
@@ -98,11 +144,12 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
             </div>
 
             {/* About Event */}
-            <div className="flex flex-col gap-2">
-              <p className="text-[1.1rem] font-bold text-[#707070]">About Event</p>
-              <p className="text-[1rem] font-medium leading-7 text-black">{FILLER_DESCRIPTION}</p>
-              <p className="text-[1rem] font-medium leading-7 text-black">{FILLER_DESCRIPTION_2}</p>
-            </div>
+            {description && (
+              <div className="flex flex-col gap-2">
+                <p className="text-[1.1rem] font-bold text-[#707070]">About Event</p>
+                <p className="text-[1rem] font-medium leading-7 text-black">{description}</p>
+              </div>
+            )}
 
             {/* Organized By */}
             <div className="flex flex-col gap-2">
@@ -138,10 +185,10 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
           <div className="flex w-full flex-col gap-5 md:w-[340px] md:shrink-0">
             {/* Main image */}
             <div className="relative aspect-[4/3] overflow-hidden rounded-[14px] bg-stone-200">
-              {event.imageUrl && (
+              {fullData.imageUrl && (
                 <img
-                  src={event.imageUrl}
-                  alt={event.name}
+                  src={fullData.imageUrl}
+                  alt={fullData.name}
                   className="h-full w-full object-cover"
                 />
               )}
@@ -160,10 +207,10 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
 
             {/* Secondary image */}
             <div className="relative aspect-[4/3] overflow-hidden rounded-[14px] bg-stone-200">
-              {event.imageUrl && (
+              {fullData.imageUrl && (
                 <img
-                  src={event.imageUrl}
-                  alt={event.name}
+                  src={fullData.imageUrl}
+                  alt={fullData.name}
                   className="h-full w-full object-cover"
                 />
               )}

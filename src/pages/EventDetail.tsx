@@ -1,8 +1,9 @@
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { mockEvents } from '../data/mockEvents'
 
 function EventDetail() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const event = mockEvents.find((e) => e.id === Number(id))
 
   if (!event) {
@@ -10,7 +11,7 @@ function EventDetail() {
       <section className="mx-auto max-w-7xl px-6 py-10">
         <div className="rounded-3xl border border-gray-200 bg-white p-10 text-center shadow-sm">
           <p className="text-lg font-semibold text-gray-900">Event not found</p>
-          <p className="mt-2 text-sm text-gray-500">
+          <p className="mt-2 text-sm text-gray-700">
             That event ID doesn't match any mock events.
           </p>
           <Link
@@ -29,9 +30,10 @@ function EventDetail() {
   return (
     <section className="mx-auto max-w-5xl px-6 py-10 md:py-14">
       {/* Back link */}
-      <Link
-        to="/"
-        className="mb-6 inline-flex items-center gap-2 text-sm text-gray-500 transition hover:text-gray-800"
+      <button
+        type="button"
+        onClick={() => navigate(-1)}
+        className="mb-6 inline-flex items-center gap-2 text-sm text-gray-700 transition hover:text-gray-800"
       >
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -44,7 +46,7 @@ function EventDetail() {
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
         </svg>
         Back
-      </Link>
+      </button>
 
       {/* Gallery */}
       <div className="grid h-[420px] grid-cols-[1.6fr_1fr] gap-2 overflow-hidden rounded-3xl">
@@ -74,7 +76,7 @@ function EventDetail() {
           </h1>
 
           {/* Metadata row */}
-          <div className="mt-4 flex flex-wrap gap-5 text-sm text-gray-500">
+          <div className="mt-4 flex flex-wrap gap-5 text-sm text-gray-700">
             <span className="flex items-center gap-1.5">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z" />
@@ -120,11 +122,11 @@ function EventDetail() {
         <div className="w-full md:w-72">
           <div className="sticky top-6 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm">
             <p className="text-lg font-semibold text-gray-900">Join this event</p>
-            <p className="mt-1 text-sm text-gray-500">{event.attendees} people are going</p>
+            <p className="mt-1 text-sm text-gray-700">{event.attendees} people are going</p>
             <button className="mt-5 w-full cursor-pointer rounded-full bg-red-600 px-4 py-3 text-sm font-medium text-white transition hover:bg-red-700">
               Save Event
             </button>
-            <p className="mt-3 text-center text-xs text-gray-400">Free · No account required</p>
+            <p className="mt-3 text-center text-xs text-gray-700">Free · No account required</p>
           </div>
         </div>
       </div>

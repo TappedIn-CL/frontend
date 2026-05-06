@@ -1,0 +1,196 @@
+import { Bookmark, Calendar, ChevronLeft, Mail, MapPin, Share2, X } from 'lucide-react'
+import { Star } from 'lucide-react'
+
+type EventOverlayProps = {
+  event: {
+    name: string
+    time: string
+    date: string
+    address: string
+    recommendationScore: number
+    imageUrl?: string
+  }
+  onClose: () => void
+}
+
+const FILLER_DESCRIPTION =
+  'Description of event... Lorem ipsum dolor sit amet consectetur adipiscing elit. Quisque faucibus ex sapien vitae pellentesque sem placerat. In id cursus mi pretium tellus duis convallis. Tempus leo eu aenean sed diam urna tempor. Pulvinar vivamus fringilla lacus nec metus bibendum egestas. Iaculis massa nisl malesuada lacinia integer nunc posuere. Ut hendrerit semper vel class aptent taciti sociosqu. Ad litora torquent per conubia nostra inceptos himenaeos.'
+
+const FILLER_DESCRIPTION_2 =
+  'Lorem ipsum dolor sit amet consectetur adipiscing elit. Quisque faucibus ex sapien vitae pellentesque sem placerat. In id cursus mi pretium tellus duis convallis. Tempus leo eu aenean sed diam urna tempor. Pulvinar vivamus fringilla lacus nec metus bibendum egestas. Iaculis massa nisl malesuada lacinia integer nunc posuere. Ut hendrerit semper vel class aptent taciti sociosqu. Ad litora torquent per conubia nostra inceptos himenaeos.'
+
+function splitAddress(address: string): [string, string] {
+  const idx = address.indexOf(',')
+  if (idx === -1) return [address, '']
+  return [address.slice(0, idx), address.slice(idx + 1).trim()]
+}
+
+export default function EventOverlay({ event, onClose }: EventOverlayProps) {
+  const [street, cityState] = splitAddress(event.address)
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-y-auto rounded-[40px] bg-white shadow-[0_32px_80px_rgba(0,0,0,0.2)]">
+        {/* Back button */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Back to previous view"
+          className="absolute left-6 top-6 z-10 inline-flex h-10 items-center gap-1.5 rounded-full bg-stone-100 px-4 text-sm font-medium text-stone-700 transition hover:bg-stone-200"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          Back
+        </button>
+
+        {/* Close button */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close overlay"
+          className="absolute right-6 top-6 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-600 transition hover:bg-stone-200"
+        >
+          <X className="h-5 w-5" />
+        </button>
+
+        <div className="flex flex-col gap-8 p-10 pt-20 md:flex-row md:items-start md:gap-8">
+          {/* ── Left: Description ── */}
+          <div className="flex min-w-0 flex-1 flex-col gap-5">
+            {/* Title row */}
+            <div className="flex items-start justify-between gap-4">
+              <h2 className="font-[Geist,Inter,sans-serif] text-[2rem] font-bold leading-tight text-black md:text-[2.5rem]">
+                {event.name}
+              </h2>
+              <Bookmark className="mt-1 h-9 w-9 shrink-0 stroke-[#1E1E1E]" strokeWidth={2.5} />
+            </div>
+
+            {/* Rating */}
+            <div className="flex items-center gap-1.5">
+              <Star className="h-5 w-5 fill-current text-black" strokeWidth={0} />
+              <span className="text-base font-semibold text-black">
+                {event.recommendationScore.toFixed(1)} / 10
+              </span>
+            </div>
+
+            {/* Time + Location */}
+            <div className="flex flex-wrap items-start gap-6">
+              {/* Time */}
+              <div className="flex items-center gap-2.5">
+                <Calendar className="h-10 w-10 shrink-0 stroke-[#1E1E1E]" strokeWidth={2} />
+                <div className="flex flex-col gap-1">
+                  <span className="text-[1.1rem] font-medium text-black">{event.date}</span>
+                  <span className="text-[0.95rem] font-medium text-[#4F4F4F]">{event.time}</span>
+                </div>
+              </div>
+
+              {/* Location */}
+              <div className="flex items-center gap-2.5">
+                <MapPin className="h-10 w-10 shrink-0 stroke-[#1E1E1E]" strokeWidth={2} />
+                <div className="flex flex-col gap-1">
+                  <span className="text-[1.1rem] font-medium text-black">{street}</span>
+                  <span className="text-[0.95rem] font-medium text-[#4F4F4F]">{cityState}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* About Event */}
+            <div className="flex flex-col gap-2">
+              <p className="text-[1.1rem] font-bold text-[#707070]">About Event</p>
+              <p className="text-[1rem] font-medium leading-7 text-black">{FILLER_DESCRIPTION}</p>
+              <p className="text-[1rem] font-medium leading-7 text-black">{FILLER_DESCRIPTION_2}</p>
+            </div>
+
+            {/* Organized By */}
+            <div className="flex flex-col gap-2">
+              <p className="text-[1.1rem] font-bold text-[#707070]">Organized By</p>
+              <div className="flex items-center justify-between">
+                <span className="text-[1.1rem] font-medium text-black">TappedIn Team</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Instagram"
+                    className="rounded-full p-1 transition hover:bg-stone-100"
+                  >
+                    <Share2 className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Email"
+                    className="rounded-full p-1 transition hover:bg-stone-100"
+                  >
+                    <Mail className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2} />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Recommended Events placeholder */}
+            <div className="mt-2">
+              <p className="text-xl font-medium text-black">Recommended Events:</p>
+            </div>
+          </div>
+
+          {/* ── Right: Images + Ticket ── */}
+          <div className="flex w-full flex-col gap-5 md:w-[340px] md:shrink-0">
+            {/* Main image */}
+            <div className="relative aspect-[4/3] overflow-hidden rounded-[14px] bg-stone-200">
+              {event.imageUrl && (
+                <img
+                  src={event.imageUrl}
+                  alt={event.name}
+                  className="h-full w-full object-cover"
+                />
+              )}
+              {/* Carousel arrow */}
+              <div className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/80">
+                <svg width="9" height="14" viewBox="0 0 9 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path fillRule="evenodd" clipRule="evenodd" d="M0.324 13.683C-0.108 13.251-0.108 12.551 0.324 12.119L5.44 7.003 0.324 1.888C-0.108 1.456-0.108 0.756 0.324 0.324 0.756-0.108 1.456-0.108 1.888 0.324L7.785 6.221C8.217 6.653 8.217 7.353 7.785 7.785L1.888 13.683C1.456 14.115 0.756 14.115 0.324 13.683Z" fill="black" />
+                </svg>
+              </div>
+              {/* Dots */}
+              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1">
+                <span className="h-1 w-1 rounded-full bg-[rgba(60,60,67,0.60)]" />
+                <span className="h-1 w-1 rounded-full bg-[rgba(60,60,67,0.18)]" />
+              </div>
+            </div>
+
+            {/* Secondary image */}
+            <div className="relative aspect-[4/3] overflow-hidden rounded-[14px] bg-stone-200">
+              {event.imageUrl && (
+                <img
+                  src={event.imageUrl}
+                  alt={event.name}
+                  className="h-full w-full object-cover"
+                />
+              )}
+              {/* Expand icon */}
+              <div className="absolute right-3 top-3">
+                <svg width="21" height="21" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M13.125 2.625H18.375M18.375 2.625V7.875M18.375 2.625L12.25 8.75M7.875 18.375H2.625M2.625 18.375V13.125M2.625 18.375L8.75 12.25" stroke="#1E1E1E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </div>
+            </div>
+
+            {/* Price + CTA */}
+            <div className="flex items-center justify-between">
+              <div className="flex flex-col gap-1">
+                <span className="text-[1.1rem] font-medium text-black">Price</span>
+                <span className="text-[0.95rem] font-medium text-black">From 10.50$</span>
+              </div>
+              <button
+                type="button"
+                className="rounded-full bg-[#868686] px-7 py-3 text-[1rem] font-bold text-white transition hover:bg-[#666]"
+              >
+                GET TICKETS
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

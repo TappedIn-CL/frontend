@@ -18,6 +18,8 @@ export const mockEvents = [
       'https://images.unsplash.com/photo-1528605248644-14dd04022da1?w=400&auto=format&fit=crop',
     ],
     tags: ['#outdoors', '#sunset', '#picnic', '#livemusic', '#silverlake'],
+    vibe_tags: ['chill', 'social'],
+    special_tags: ['All Ages', 'BYO Food & Drinks'],
   },
   {
     id: 2,
@@ -38,6 +40,8 @@ export const mockEvents = [
       'https://images.unsplash.com/photo-1453614512568-c4024d13c247?w=400&auto=format&fit=crop',
     ],
     tags: ['#coffee', '#dtla', '#artsdistrict', '#foodie', '#weekend'],
+    vibe_tags: ['social', 'creative'],
+    special_tags: ['Free Entry', 'Dog Friendly'],
   },
   {
     id: 3,
@@ -58,6 +62,8 @@ export const mockEvents = [
       'https://images.unsplash.com/photo-1544717305-2782549b5136?w=400&auto=format&fit=crop',
     ],
     tags: ['#runclub', '#venice', '#fitness', '#oceanair', '#5k'],
+    vibe_tags: ['energetic', 'social'],
+    special_tags: ['Free', 'All Paces Welcome'],
   },
   {
     id: 4,
@@ -78,5 +84,7 @@ export const mockEvents = [
       'https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=400&auto=format&fit=crop',
     ],
     tags: ['#ktown', '#latenight', '#kbbq', '#foodcrawl', '#nightlife'],
+    vibe_tags: ['hype', 'social'],
+    special_tags: ['21+', 'Late Night'],
   },
 ]

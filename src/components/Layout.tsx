@@ -1,18 +1,17 @@
 import { useState, useRef, useEffect } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import AuthModal from './AuthModal'
+import { useAuthPrompt } from '../context/AuthPromptContext'
 
 type AuthView = 'main' | 'sign-in' | 'create-account'
 
 function Layout() {
   const location = useLocation()
   const { user } = useAuth()
+  const { promptSignIn } = useAuthPrompt()
   const navigate = useNavigate()
 
   const [popoverOpen, setPopoverOpen] = useState(false)
-  const [modalOpen, setModalOpen] = useState(false)
-  const [modalView, setModalView] = useState<AuthView>('main')
   const popoverRef = useRef<HTMLDivElement>(null)
 
   const hideChromeRoutes = ['/login']
@@ -40,13 +39,7 @@ function Layout() {
 
   const openModal = (view: AuthView) => {
     setPopoverOpen(false)
-    setModalView(view)
-    setModalOpen(true)
-  }
-
-  const handleModalClose = () => {
-    setModalOpen(false)
-    // If user signed in, they're now authenticated — modal closes and state updates via AuthContext
+    promptSignIn(view)
   }
 
   if (hideChrome) {
@@ -118,12 +111,6 @@ function Layout() {
       <main className="flex-1">
         <Outlet />
       </main>
-
-      <AuthModal
-        open={modalOpen}
-        onClose={handleModalClose}
-        initialView={modalView}
-      />
 
       <style>{`
         .profile-btn-wrapper {

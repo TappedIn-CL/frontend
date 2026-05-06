@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import '@fontsource/inter/400.css'
 import '@fontsource/inter/700.css'
 import { AuthProvider } from './context/AuthContext'
+import { AuthPromptProvider } from './context/AuthPromptContext'
 import { FavoritesProvider } from './context/FavoritesContext'
 import './index.css'
 import App from './App.tsx'
@@ -12,9 +13,11 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <FavoritesProvider>
-          <App />
-        </FavoritesProvider>
+        <AuthPromptProvider>
+          <FavoritesProvider>
+            <App />
+          </FavoritesProvider>
+        </AuthPromptProvider>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,

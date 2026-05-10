@@ -1,722 +1,358 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Heart, LogOut, X } from 'lucide-react'
+import { Camera, Heart, LogOut, Pencil } from 'lucide-react'
 import EventCard from '../components/EventCard'
+import EventOverlay, { type EventOverlayEvent } from '../components/EventOverlay'
 import { mockEvents } from '../data/mockEvents'
 import { useAuth } from '../context/AuthContext'
 import { useFavorites } from '../context/FavoritesContext'
-import { textStyles } from '../styles/tokens'
-import type {
-  UserPreferences,
-  UserProfile,
-  UserProfilePatch,
-} from '../services/userApi'
-import {
-  readPreferencesLocal,
-  writePreferencesLocal,
-} from '../services/userApi'
+import { colors, textStyles } from '../styles/tokens'
+import type { UserProfile, UserProfilePatch } from '../services/userApi'
+import { uploadAvatar } from '../services/userApi'
 
 type MainTab = 'favorites' | 'settings'
-type SettingsSubTab = 'preferences' | 'demographics' | 'account'
 
-const DAYS_OF_WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
-const PRICE_RANGES = ['$', '$ – $$', '$$ – $$$', '$$$+'] as const
+const INTEREST_OPTIONS = [
+  'Music', 'Nightlife', 'Sports', 'Food & Drink',
+  'Art & Culture', 'Comedy', 'Wellness', 'Networking', 'Shopping & Fashion',
+]
 
 const LA_NEIGHBORHOODS = [
-  'Arts District',
-  'Atwater Village',
-  'Bel Air',
-  'Beverly Hills',
-  'Boyle Heights',
-  'Brentwood',
-  'Burbank',
-  'Calabasas',
-  'Century City',
-  'Chinatown',
-  'Compton',
-  'Culver City',
-  'DTLA',
-  'Eagle Rock',
-  'Echo Park',
-  'El Segundo',
-  'Encino',
-  'Fairfax',
-  'Glendale',
-  'Hancock Park',
-  'Hermosa Beach',
-  'Highland Park',
-  'Hollywood',
-  'Inglewood',
-  'Koreatown',
-  'Larchmont',
-  'Leimert Park',
-  'Long Beach',
-  'Los Feliz',
-  'Malibu',
-  'Manhattan Beach',
-  'Mar Vista',
-  'Marina del Rey',
-  'Melrose',
-  'Mid-City',
-  'Mid-Wilshire',
-  'Miracle Mile',
-  'North Hollywood',
-  'Northridge',
-  'Pacific Palisades',
-  'Palms',
-  'Pasadena',
-  'Playa Vista',
-  'Redondo Beach',
-  'Rosemead',
-  'San Fernando',
-  'San Pedro',
-  'Santa Monica',
-  'Sawtelle',
-  'Sherman Oaks',
-  'Silver Lake',
-  'South Bay',
-  'South Pasadena',
-  'Studio City',
-  'Tarzana',
-  'Toluca Lake',
-  'Torrance',
-  'USC / University Park',
-  'Venice',
-  'West Adams',
-  'West Hollywood',
-  'West LA',
-  'Westchester',
-  'Westwood',
-  'Woodland Hills',
+  'Arts District', 'Atwater Village', 'Bel Air', 'Beverly Hills', 'Boyle Heights',
+  'Brentwood', 'Burbank', 'Calabasas', 'Century City', 'Chinatown', 'Compton',
+  'Culver City', 'DTLA', 'Eagle Rock', 'Echo Park', 'El Segundo', 'Encino',
+  'Fairfax', 'Glendale', 'Hancock Park', 'Hermosa Beach', 'Highland Park',
+  'Hollywood', 'Inglewood', 'Koreatown', 'Larchmont', 'Leimert Park', 'Long Beach',
+  'Los Feliz', 'Malibu', 'Manhattan Beach', 'Mar Vista', 'Marina del Rey',
+  'Melrose', 'Mid-City', 'Mid-Wilshire', 'Miracle Mile', 'North Hollywood',
+  'Northridge', 'Pacific Palisades', 'Palms', 'Pasadena', 'Playa Vista',
+  'Redondo Beach', 'Rosemead', 'San Fernando', 'San Pedro', 'Santa Monica',
+  'Sawtelle', 'Sherman Oaks', 'Silver Lake', 'South Bay', 'South Pasadena',
+  'Studio City', 'Tarzana', 'Toluca Lake', 'Torrance', 'USC / University Park',
+  'Venice', 'West Adams', 'West Hollywood', 'West LA', 'Westchester',
+  'Westwood', 'Woodland Hills',
 ] as const
 
-const ATTENDED_COUNT = 0
+// ─── Main page ────────────────────────────────────────────────────────────────
 
 function Profile() {
   const [tab, setTab] = useState<MainTab>('favorites')
-  const [subTab, setSubTab] = useState<SettingsSubTab>('preferences')
+  const [selectedEvent, setSelectedEvent] = useState<EventOverlayEvent | null>(null)
   const navigate = useNavigate()
   const { user, profile, isProfileLoading, patchProfile, signOut } = useAuth()
   const { favorites, toggle, isFavorite } = useFavorites()
 
-  const userEmail = user?.email ?? 'Guest'
   const username = profile?.username ?? user?.email?.split('@')[0] ?? 'Username'
-  const avatar = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(userEmail)}`
-
-  const favoriteEvents = mockEvents.filter((event) =>
-    favorites.has(String(event.id)),
-  )
+  const favoriteEvents = mockEvents.filter((e) => favorites.has(String(e.id)))
 
   const handleSignOut = async () => {
     await signOut()
     navigate('/', { replace: true })
   }
 
-  return (
-    <div className="bg-white">
-      <div className="mx-auto max-w-[1283px] px-15 py-10">
-        <div className="flex items-start justify-between">
-          <ProfileHero
-            username={username}
-            avatar={avatar}
-            favoritesCount={favorites.size}
-            attendedCount={ATTENDED_COUNT}
-          />
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="flex items-center gap-2 cursor-pointer rounded-[70px] border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-100 hover:text-black"
-          >
-            <LogOut className="h-4 w-4" />
-            Sign out
-          </button>
-        </div>
-
-        <MainTabs tab={tab} setTab={setTab} />
-
-        <div className="mt-10">
-          {tab === 'favorites' ? (
-            <FavoritesGrid
-              events={favoriteEvents}
-              isFavorite={isFavorite}
-              onToggle={toggle}
-            />
-          ) : (
-            <SettingsView
-              subTab={subTab}
-              setSubTab={setSubTab}
-              userEmail={userEmail}
-              onSignOut={handleSignOut}
-              profile={profile}
-              isProfileLoading={isProfileLoading}
-              onPatchProfile={patchProfile}
-            />
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function ProfileHero({
-  username,
-  avatar,
-  favoritesCount,
-  attendedCount,
-}: {
-  username: string
-  avatar: string
-  favoritesCount: number
-  attendedCount: number
-}) {
-  return (
-    <div className="flex items-center gap-10">
-      <img
-        src={avatar}
-        alt={username}
-        className="h-[125px] w-[125px] shrink-0 rounded-full border border-stone-200 bg-stone-100 object-cover"
-      />
-      <div className="flex flex-col gap-3">
-        <h1 className="font-bold text-[36.48px] leading-tight text-black font-sans">
-          {username}
-        </h1>
-        <div className="flex items-center gap-12 font-medium text-[25.84px] leading-normal text-black font-sans">
-          <span>{favoritesCount} favorites</span>
-          <span>{attendedCount} attended</span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function MainTabs({
-  tab,
-  setTab,
-}: {
-  tab: MainTab
-  setTab: (t: MainTab) => void
-}) {
-  return (
-    <div className="mt-10 border-b border-stone-300">
-      <div className="flex items-center gap-9">
-        <TabButton
-          active={tab === 'favorites'}
-          onClick={() => setTab('favorites')}
-          label="Favorited Events"
-        />
-        <TabButton
-          active={tab === 'settings'}
-          onClick={() => setTab('settings')}
-          label="Settings"
-        />
-      </div>
-    </div>
-  )
-}
-
-function TabButton({
-  active,
-  onClick,
-  label,
-}: {
-  active: boolean
-  onClick: () => void
-  label: string
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`relative cursor-pointer pb-3 font-medium text-[13.68px] leading-tight transition ${
-        active ? 'text-black' : 'text-stone-700 hover:text-black'
-      }`}
-    >
-      <span
-        className={
-          active
-            ? 'inline-flex items-center justify-center rounded-[19px] bg-white px-3 py-1.5 shadow-[0_3px_2px_rgba(0,0,0,0.18)]'
-            : ''
-        }
-      >
-        {label}
-      </span>
-    </button>
-  )
-}
-
-function FavoritesGrid({
-  events,
-  isFavorite,
-  onToggle,
-}: {
-  events: typeof mockEvents
-  isFavorite: (id: string) => boolean
-  onToggle: (id: string) => void
-}) {
-  if (events.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-stone-100">
-          <Heart className="h-7 w-7 text-stone-700" strokeWidth={1.75} />
-        </div>
-        <div>
-          <p className={textStyles.sectionHeading}>No favorites yet</p>
-          <p className="mt-2 text-[15px] text-stone-700 font-sans">
-            Tap the heart on any event to save it here.
-          </p>
-        </div>
-      </div>
-    )
+  const handleAvatarUpload = async (file: File) => {
+    if (!user) return
+    const url = await uploadAvatar(user.id, file)
+    await patchProfile({ avatar_url: url })
   }
 
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,324px)] justify-start gap-x-6 gap-y-6">
-      {events.map((event) => {
-        const id = String(event.id)
-        return (
-          <EventCard
-            key={event.id}
-            imageUrl={event.images?.[0]}
-            name={event.title}
-            recommendationScore={4.7}
-            time="6:00-9:00 PM"
-            date="04/22/2026"
-            address={event.location}
-            liked={isFavorite(id)}
-            onLikeToggle={() => onToggle(id)}
-          />
-        )
-      })}
-    </div>
-  )
-}
+    <div className="min-h-screen bg-white pb-24">
 
-function SettingsView({
-  subTab,
-  setSubTab,
-  userEmail,
-  onSignOut,
-  profile,
-  isProfileLoading,
-  onPatchProfile,
-}: {
-  subTab: SettingsSubTab
-  setSubTab: (t: SettingsSubTab) => void
-  userEmail: string
-  onSignOut: () => void
-  profile: UserProfile | null
-  isProfileLoading: boolean
-  onPatchProfile: (patch: UserProfilePatch) => Promise<void>
-}) {
-  return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-stone-100 p-1.5">
-        <SubTabButton
-          active={subTab === 'preferences'}
-          onClick={() => setSubTab('preferences')}
-          label="Preferences"
-        />
-        <SubTabButton
-          active={subTab === 'demographics'}
-          onClick={() => setSubTab('demographics')}
-          label="Demographics"
-        />
-        <SubTabButton
-          active={subTab === 'account'}
-          onClick={() => setSubTab('account')}
-          label="Account"
+      {/* Hero card */}
+      <div className="mx-10 mt-6">
+        <ProfileHero
+          profile={profile}
+          username={username}
+          favoritesCount={favorites.size}
+          onSaveUsername={(v) => patchProfile({ username: v })}
+          onAvatarUpload={handleAvatarUpload}
+          onSignOut={handleSignOut}
         />
       </div>
 
-      <div>
-        {subTab === 'preferences' && (
-          <PreferencesPanel
-            profile={profile}
-            onPatchProfile={onPatchProfile}
+      {/* Tab row */}
+      <div className="mx-10 mt-6">
+        <div className="flex items-center gap-3 pb-4 border-b border-stone-200">
+          <TabPill active={tab === 'favorites'} onClick={() => setTab('favorites')} label="Favorited Events" />
+          <TabPill active={tab === 'settings'} onClick={() => setTab('settings')} label="Settings" />
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="mx-10 mt-8">
+        {tab === 'favorites' ? (
+          <FavoritesGrid
+            events={favoriteEvents}
+            isFavorite={isFavorite}
+            onToggle={toggle}
+            onSelect={setSelectedEvent}
           />
-        )}
-        {subTab === 'demographics' && (
-          <DemographicsPanel
+        ) : (
+          <PersonalInfoView
             profile={profile}
             isLoading={isProfileLoading}
-            onPatch={onPatchProfile}
+            onPatch={patchProfile}
           />
         )}
-        {subTab === 'account' && (
-          <AccountPanel userEmail={userEmail} onSignOut={onSignOut} profile={profile} />
-        )}
       </div>
+
+      {selectedEvent && (
+        <EventOverlay event={selectedEvent} onClose={() => setSelectedEvent(null)} />
+      )}
     </div>
   )
 }
 
-function SubTabButton({
-  active,
-  onClick,
-  label,
+// ─── Hero ─────────────────────────────────────────────────────────────────────
+
+function ProfileHero({
+  profile,
+  username,
+  favoritesCount,
+  onSaveUsername,
+  onAvatarUpload,
+  onSignOut,
 }: {
-  active: boolean
-  onClick: () => void
-  label: string
+  profile: UserProfile | null
+  username: string
+  favoritesCount: number
+  onSaveUsername: (v: string) => Promise<void>
+  onAvatarUpload: (file: File) => Promise<void>
+  onSignOut: () => void
 }) {
+  const [editingName, setEditingName] = useState(false)
+  const [nameDraft, setNameDraft] = useState(username)
+  const [nameSaving, setNameSaving] = useState(false)
+  const [nameError, setNameError] = useState('')
+  const [avatarLoading, setAvatarLoading] = useState(false)
+  const [avatarError, setAvatarError] = useState('')
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!editingName) setNameDraft(username)
+  }, [username, editingName])
+
+  const saveUsername = async () => {
+    const trimmed = nameDraft.trim()
+    if (!trimmed || trimmed === username) { setEditingName(false); return }
+    setNameSaving(true)
+    setNameError('')
+    try {
+      await onSaveUsername(trimmed)
+      setEditingName(false)
+    } catch (err) {
+      setNameError(err instanceof Error ? err.message : 'Failed to save username.')
+    } finally {
+      setNameSaving(false)
+    }
+  }
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setAvatarLoading(true)
+    setAvatarError('')
+    try {
+      await onAvatarUpload(file)
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Upload failed.'
+      setAvatarError(msg)
+      console.error('Avatar upload error:', err)
+    } finally {
+      setAvatarLoading(false)
+      e.target.value = ''
+    }
+  }
+
+  const avatarSrc = profile?.avatar_url
+    ?? `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(username)}`
+
+  return (
+    <div
+      className="relative rounded-[30px] px-12 py-10"
+      style={{ background: colors.profileHeroBg }}
+    >
+      <div className="flex items-center gap-8">
+
+        {/* Avatar with upload overlay */}
+        <div className="flex flex-col items-center gap-1.5 shrink-0">
+          <div
+            className="relative group cursor-pointer"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <img
+              src={avatarSrc}
+              alt={username}
+              className="h-32 w-32 rounded-full object-cover"
+            />
+            <div className="absolute inset-0 rounded-full bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+              {avatarLoading
+                ? <span className="text-white text-[11px] font-medium">Uploading…</span>
+                : <Camera className="h-6 w-6 text-white" />}
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => void handleFile(e)}
+              className="hidden"
+            />
+          </div>
+          {avatarError && (
+            <p className="text-[11px] text-red-500 max-w-32 text-center leading-tight">{avatarError}</p>
+          )}
+        </div>
+
+        {/* Name + stats */}
+        <div className="flex flex-col gap-3">
+          {editingName ? (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void saveUsername()
+                    if (e.key === 'Escape') setEditingName(false)
+                  }}
+                  autoFocus
+                  className="font-bold text-[24px] text-black bg-white/60 border-b-2 border-black outline-none rounded px-2 py-0.5 w-56 font-sans"
+                />
+                <button
+                  onClick={() => void saveUsername()}
+                  disabled={nameSaving}
+                  className="cursor-pointer text-sm bg-black text-white px-3 py-1 rounded-lg disabled:opacity-50"
+                >
+                  {nameSaving ? '…' : 'Save'}
+                </button>
+                <button
+                  onClick={() => setEditingName(false)}
+                  className="cursor-pointer text-sm text-stone-500 hover:text-black"
+                >
+                  Cancel
+                </button>
+              </div>
+              {nameError && (
+                <p className="text-[11px] text-red-500 leading-tight">{nameError}</p>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <h1 className="font-bold text-[28px] leading-tight text-black font-sans">
+                {username}
+              </h1>
+              <button
+                onClick={() => { setNameDraft(username); setEditingName(true) }}
+                className="cursor-pointer text-stone-400 hover:text-black transition-colors"
+                aria-label="Edit username"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center gap-10 text-[15px] text-black font-sans">
+            <span>{favoritesCount} favorites</span>
+            <span>0 attended</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Sign out */}
+      <button
+        type="button"
+        onClick={onSignOut}
+        className="absolute top-5 right-5 flex items-center gap-1.5 cursor-pointer rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-50 transition"
+      >
+        <LogOut className="h-3 w-3" />
+        Sign out
+      </button>
+    </div>
+  )
+}
+
+// ─── Tab pill ─────────────────────────────────────────────────────────────────
+
+function TabPill({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`cursor-pointer rounded-xl px-4 py-2 text-sm font-medium transition ${
-        active
-          ? 'bg-black text-white shadow-[0_4px_10px_rgba(0,0,0,0.18)]'
-          : 'text-stone-700 hover:bg-white hover:text-black'
-      }`}
+      className="cursor-pointer rounded-[30px] px-4 py-1.5 text-[13px] text-black transition font-sans"
+      style={active ? { background: colors.tabActivePillBg } : {}}
     >
       {label}
     </button>
   )
 }
 
-function PreferencesPanel({
-  profile,
-  onPatchProfile,
+// ─── Favorites grid ───────────────────────────────────────────────────────────
+
+function FavoritesGrid({
+  events,
+  isFavorite,
+  onToggle,
+  onSelect,
 }: {
-  profile: UserProfile | null
-  onPatchProfile: (patch: UserProfilePatch) => Promise<void>
+  events: typeof mockEvents
+  isFavorite: (id: string) => boolean
+  onToggle: (id: string) => void
+  onSelect: (event: EventOverlayEvent) => void
 }) {
-  const [prefs, setPrefs] = useState<UserPreferences>(() =>
-    readPreferencesLocal(),
-  )
-  const [editing, setEditing] = useState(false)
-
-  useEffect(() => {
-    if (!profile) return
-    const serverVibes = profile.interests ?? []
-    setPrefs((prev) => {
-      if (prev.vibes.length === 0 && serverVibes.length > 0) {
-        const merged = { ...prev, vibes: serverVibes }
-        writePreferencesLocal(merged)
-        return merged
-      }
-      return prev
-    })
-  }, [profile])
-
-  const handleSave = async (next: UserPreferences) => {
-    setPrefs(next)
-    writePreferencesLocal(next)
-    if ((profile?.interests ?? []).join('|') !== next.vibes.join('|')) {
-      await onPatchProfile({ interests: next.vibes.length ? next.vibes : null })
-    }
-    setEditing(false)
-  }
-
-  if (editing) {
+  if (events.length === 0) {
     return (
-      <PreferencesForm
-        prefs={prefs}
-        onCancel={() => setEditing(false)}
-        onSave={handleSave}
-      />
+      <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
+        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-stone-100">
+          <Heart className="h-6 w-6 text-stone-500" strokeWidth={1.75} />
+        </div>
+        <div>
+          <p className={textStyles.sectionHeading}>No favorites yet</p>
+          <p className="mt-1.5 text-sm text-stone-500 font-sans">
+            Tap the heart on any event to save it here.
+          </p>
+        </div>
+      </div>
     )
   }
-
-  const notifLabel = (on: boolean) => (on ? 'On' : 'Off')
-
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className={textStyles.sectionHeading}>Preferences</h2>
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="cursor-pointer rounded-lg border border-stone-200 px-3 py-1.5 text-sm text-black hover:bg-stone-50"
-        >
-          Edit
-        </button>
-      </div>
-
-      <Row label="Vibes">
-        {prefs.vibes.length > 0 ? (
-          <div className="flex flex-wrap gap-2">
-            {prefs.vibes.map((v) => (
-              <span
-                key={v}
-                className="rounded-full bg-black px-3 py-1 text-xs text-white"
-              >
-                {v}
-              </span>
-            ))}
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-5">
+      {events.map((event) => {
+        const id = String(event.id)
+        return (
+          <div key={event.id} className="cursor-pointer" onClick={() => onSelect({
+            id: event.id,
+            name: event.title,
+            time: '6:00–9:00 PM',
+            date: event.date,
+            address: event.location,
+            recommendationScore: 4.7,
+            imageUrl: event.images?.[0],
+            description: event.description,
+            vibe_tags: event.vibe_tags,
+            special_tags: event.special_tags,
+          })}>
+            <EventCard
+              imageUrl={event.images?.[0]}
+              name={event.title}
+              recommendationScore={4.7}
+              time="6:00–9:00 PM"
+              date="04/22/2026"
+              address={event.location}
+              liked={isFavorite(id)}
+              onLikeToggle={() => onToggle(id)}
+            />
           </div>
-        ) : (
-          <span className="text-sm text-stone-700">—</span>
-        )}
-      </Row>
-
-      <Row label="Search radius">
-        <span className="text-sm text-black">
-          {prefs.radiusMiles !== null ? `${prefs.radiusMiles} miles` : '—'}
-        </span>
-      </Row>
-
-      <Row label="Price range">
-        <span className="text-sm text-black">{prefs.priceRange || '—'}</span>
-      </Row>
-
-      <Row label="Preferred days">
-        {prefs.daysOfWeek.length > 0 ? (
-          <div className="flex gap-2">
-            {prefs.daysOfWeek.map((d) => (
-              <span
-                key={d}
-                className="rounded-md bg-stone-100 px-2 py-1 text-xs text-black"
-              >
-                {d}
-              </span>
-            ))}
-          </div>
-        ) : (
-          <span className="text-sm text-stone-700">—</span>
-        )}
-      </Row>
-
-      <Row label="Notifications">
-        <ul className="space-y-1 text-sm text-black">
-          <li>Email: {notifLabel(prefs.notifications.email)}</li>
-          <li>Push: {notifLabel(prefs.notifications.push)}</li>
-          <li>SMS: {notifLabel(prefs.notifications.sms)}</li>
-        </ul>
-      </Row>
+        )
+      })}
     </div>
   )
 }
 
-function PreferencesForm({
-  prefs,
-  onCancel,
-  onSave,
-}: {
-  prefs: UserPreferences
-  onCancel: () => void
-  onSave: (next: UserPreferences) => Promise<void>
-}) {
-  const [vibes, setVibes] = useState<string[]>(prefs.vibes)
-  const [vibeDraft, setVibeDraft] = useState('')
-  const [radius, setRadius] = useState<string>(
-    prefs.radiusMiles !== null ? String(prefs.radiusMiles) : '',
-  )
-  const [priceRange, setPriceRange] = useState(prefs.priceRange)
-  const [days, setDays] = useState<string[]>(prefs.daysOfWeek)
-  const [notifications, setNotifications] = useState(prefs.notifications)
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+// ─── Personal information two-column view ─────────────────────────────────────
 
-  const addVibe = (raw: string) => {
-    const t = raw.trim()
-    if (!t) return
-    if (vibes.some((v) => v.toLowerCase() === t.toLowerCase())) return
-    setVibes((prev) => [...prev, t])
-    setVibeDraft('')
-  }
-
-  const removeVibe = (target: string) =>
-    setVibes((prev) => prev.filter((v) => v !== target))
-
-  const handleVibeKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' || e.key === ',') {
-      e.preventDefault()
-      addVibe(vibeDraft)
-    } else if (e.key === 'Backspace' && vibeDraft === '' && vibes.length) {
-      setVibes((prev) => prev.slice(0, -1))
-    }
-  }
-
-  const toggleDay = (d: string) =>
-    setDays((prev) =>
-      prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d],
-    )
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    setError(null)
-    const pending = vibeDraft.trim()
-    const finalVibes = pending
-      ? vibes.some((v) => v.toLowerCase() === pending.toLowerCase())
-        ? vibes
-        : [...vibes, pending]
-      : vibes
-    const radiusNum = radius.trim() === '' ? null : Number(radius)
-    if (radiusNum !== null && (Number.isNaN(radiusNum) || radiusNum < 0)) {
-      setError('Search radius must be a non-negative number.')
-      return
-    }
-    const next: UserPreferences = {
-      vibes: finalVibes,
-      radiusMiles: radiusNum,
-      priceRange: priceRange.trim(),
-      daysOfWeek: days,
-      notifications,
-    }
-    setSubmitting(true)
-    try {
-      await onSave(next)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save changes.')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className={textStyles.sectionHeading}>Edit preferences</h2>
-      </div>
-
-      <Row label="Vibes">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap gap-2">
-            {vibes.map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => removeVibe(v)}
-                className="group inline-flex items-center gap-1 rounded-full bg-black px-3 py-1 text-xs text-white hover:bg-stone-800"
-                aria-label={`Remove ${v}`}
-              >
-                <span>{v}</span>
-                <X className="h-3 w-3" />
-              </button>
-            ))}
-            {vibes.length === 0 && (
-              <span className="text-xs text-stone-700">
-                Add a vibe below
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={vibeDraft}
-              onChange={(e) => setVibeDraft(e.target.value)}
-              onKeyDown={handleVibeKey}
-              placeholder="Type and press Enter…"
-              className="flex-1 rounded-md border border-stone-200 px-3 py-1.5 text-sm text-black focus:border-black focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => addVibe(vibeDraft)}
-              className="cursor-pointer rounded-lg border border-stone-200 px-3 py-1.5 text-sm text-black hover:bg-stone-50"
-            >
-              Add
-            </button>
-          </div>
-        </div>
-      </Row>
-
-      <Row label="Search radius">
-        <div className="flex items-center gap-2">
-          <input
-            type="number"
-            min={0}
-            value={radius}
-            onChange={(e) => setRadius(e.target.value)}
-            placeholder="e.g. 15"
-            className="w-32 rounded-md border border-stone-200 px-3 py-1.5 text-sm text-black focus:border-black focus:outline-none"
-          />
-          <span className="text-sm text-stone-700">miles</span>
-        </div>
-      </Row>
-
-      <Row label="Price range">
-        <select
-          value={priceRange}
-          onChange={(e) => setPriceRange(e.target.value)}
-          className="rounded-md border border-stone-200 bg-white px-3 py-1.5 text-sm text-black focus:border-black focus:outline-none"
-        >
-          <option value="">Select…</option>
-          {PRICE_RANGES.map((p) => (
-            <option key={p} value={p}>
-              {p}
-            </option>
-          ))}
-        </select>
-      </Row>
-
-      <Row label="Preferred days">
-        <div className="flex flex-wrap gap-2">
-          {DAYS_OF_WEEK.map((d) => {
-            const active = days.includes(d)
-            return (
-              <button
-                key={d}
-                type="button"
-                onClick={() => toggleDay(d)}
-                className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                  active
-                    ? 'bg-black text-white'
-                    : 'bg-stone-100 text-black hover:bg-stone-200'
-                }`}
-              >
-                {d}
-              </button>
-            )
-          })}
-        </div>
-      </Row>
-
-      <Row label="Notifications">
-        <div className="flex flex-col gap-2 text-sm text-black">
-          {(['email', 'push', 'sms'] as const).map((key) => (
-            <label key={key} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={notifications[key]}
-                onChange={(e) =>
-                  setNotifications((prev) => ({
-                    ...prev,
-                    [key]: e.target.checked,
-                  }))
-                }
-              />
-              <span className="capitalize">{key}</span>
-            </label>
-          ))}
-        </div>
-      </Row>
-
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
-      <div className="flex items-center justify-end gap-3">
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={submitting}
-          className="cursor-pointer rounded-[70px] border border-stone-300 bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-stone-100 disabled:opacity-60"
-        >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={submitting}
-          className="cursor-pointer rounded-[70px] bg-black px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
-        >
-          {submitting ? 'Saving…' : 'Save changes'}
-        </button>
-      </div>
-    </form>
-  )
-}
-
-function computeAge(dob: string | null): number | null {
-  if (!dob) return null
-  const birth = new Date(dob)
-  if (Number.isNaN(birth.getTime())) return null
-  const now = new Date()
-  let age = now.getFullYear() - birth.getFullYear()
-  const m = now.getMonth() - birth.getMonth()
-  if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age -= 1
-  return age >= 0 ? age : null
-}
-
-function DemographicsPanel({
+function PersonalInfoView({
   profile,
   isLoading,
   onPatch,
@@ -725,406 +361,381 @@ function DemographicsPanel({
   isLoading: boolean
   onPatch: (patch: UserProfilePatch) => Promise<void>
 }) {
-  const [editing, setEditing] = useState(false)
+  const [editingField, setEditingField] = useState<string | null>(null)
+
+  const edit = (field: string) => setEditingField(field)
+  const cancel = () => setEditingField(null)
+  const save = async (patch: UserProfilePatch) => {
+    await onPatch(patch)
+    setEditingField(null)
+  }
 
   if (isLoading && !profile) {
-    return (
-      <div className="py-10 text-center text-sm text-stone-700">
-        Loading demographics…
-      </div>
-    )
+    return <p className="py-10 text-sm text-stone-400">Loading profile…</p>
   }
-
   if (!profile) {
-    return (
-      <div className="py-10 text-center text-sm text-stone-700">
-        Sign in to view your demographics.
-      </div>
-    )
+    return <p className="py-10 text-sm text-stone-400">Sign in to view your profile.</p>
   }
-
-  if (editing) {
-    return (
-      <DemographicsForm
-        profile={profile}
-        onCancel={() => setEditing(false)}
-        onSave={async (patch) => {
-          await onPatch(patch)
-          setEditing(false)
-        }}
-      />
-    )
-  }
-
-  const age = computeAge(profile.date_of_birth)
-  const rows: Array<[string, string]> = [
-    ['Age', age !== null ? String(age) : '—'],
-    ['Date of birth', profile.date_of_birth ?? '—'],
-    ['Pronouns', profile.pronouns ?? '—'],
-    ['Neighborhood', profile.neighborhood ?? '—'],
-    ['Occupation', profile.occupation ?? '—'],
-  ]
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className={textStyles.sectionHeading}>Demographics</h2>
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="cursor-pointer rounded-lg border border-stone-200 px-3 py-1.5 text-sm text-black hover:bg-stone-50"
-        >
-          Edit
-        </button>
+    <div className="flex gap-0">
+
+      {/* Left sidebar */}
+      <div className="w-44 shrink-0 pt-1 pr-6">
+        <h2 className="font-bold text-[17px] leading-snug text-black font-sans">
+          Personal Information
+        </h2>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-stone-200 divide-y divide-stone-200">
-        {rows.map(([label, value]) => (
-          <div
-            key={label}
-            className="flex items-center justify-between px-5 py-3 text-sm"
-          >
-            <span className="text-stone-700">{label}</span>
-            <span className="font-medium text-black">{value}</span>
-          </div>
-        ))}
+      {/* Vertical divider */}
+      <div className="w-px bg-stone-200 self-stretch" />
+
+      {/* Field list */}
+      <div className="flex-1 pl-10 flex flex-col divide-y divide-stone-100">
+        <LegalNameField
+          value={profile.full_name}
+          isEditing={editingField === 'legal_name'}
+          onEdit={() => edit('legal_name')}
+          onCancel={cancel}
+          onSave={(v) => save({ full_name: v })}
+        />
+        <EmailField value={profile.email} />
+        <DobField
+          value={profile.date_of_birth}
+          isEditing={editingField === 'dob'}
+          onEdit={() => edit('dob')}
+          onCancel={cancel}
+          onSave={(v) => save({ date_of_birth: v || null })}
+        />
+        <PronounsField
+          value={profile.pronouns}
+          isEditing={editingField === 'pronouns'}
+          onEdit={() => edit('pronouns')}
+          onCancel={cancel}
+          onSave={(v) => save({ pronouns: v || null })}
+        />
+        <PhoneNumberField
+          value={profile.phone_number}
+          isEditing={editingField === 'phone'}
+          onEdit={() => edit('phone')}
+          onCancel={cancel}
+          onSave={(v) => save({ phone_number: v || null })}
+        />
+        <LocationField
+          value={profile.neighborhood}
+          isEditing={editingField === 'location'}
+          onEdit={() => edit('location')}
+          onCancel={cancel}
+          onSave={(v) => save({ neighborhood: v || null })}
+        />
+        <OccupationField
+          value={profile.occupation}
+          isEditing={editingField === 'occupation'}
+          onEdit={() => edit('occupation')}
+          onCancel={cancel}
+          onSave={(v) => save({ occupation: v || null })}
+        />
+        <InterestsField
+          value={profile.interests}
+          isEditing={editingField === 'interests'}
+          onEdit={() => edit('interests')}
+          onCancel={cancel}
+          onSave={(v) => save({ interests: v })}
+        />
       </div>
     </div>
   )
 }
 
-function DemographicsForm({
-  profile,
+// ─── Shared row shell ─────────────────────────────────────────────────────────
+
+function InfoRow({
+  label,
+  displayValue,
+  actionLabel = 'Edit',
+  isEditing,
+  onEdit,
   onCancel,
-  onSave,
+  children,
 }: {
-  profile: UserProfile
+  label: string
+  displayValue: React.ReactNode
+  actionLabel?: string
+  isEditing: boolean
+  onEdit: () => void
   onCancel: () => void
-  onSave: (patch: UserProfilePatch) => Promise<void>
+  children?: React.ReactNode
 }) {
-  const [dob, setDob] = useState(profile.date_of_birth ?? '')
-  const [pronouns, setPronouns] = useState(profile.pronouns ?? '')
-  const [neighborhood, setNeighborhood] = useState(profile.neighborhood ?? '')
-  const [occupation, setOccupation] = useState(profile.occupation ?? '')
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    setDob(profile.date_of_birth ?? '')
-    setPronouns(profile.pronouns ?? '')
-    setNeighborhood(profile.neighborhood ?? '')
-    setOccupation(profile.occupation ?? '')
-  }, [profile])
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    setError(null)
-
-    const patch: UserProfilePatch = {
-      date_of_birth: dob || null,
-      pronouns: pronouns.trim() || null,
-      neighborhood: neighborhood.trim() || null,
-      occupation: occupation.trim() || null,
-    }
-
-    setSubmitting(true)
-    try {
-      await onSave(patch)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save changes.')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className={textStyles.sectionHeading}>Edit demographics</h2>
-      </div>
-
-      <div className="overflow-hidden rounded-2xl border border-stone-200 divide-y divide-stone-200">
-        <FieldRow label="Date of birth">
-          <input
-            type="date"
-            value={dob}
-            onChange={(e) => setDob(e.target.value)}
-            className="w-full rounded-md border border-stone-200 px-3 py-1.5 text-sm text-black focus:border-black focus:outline-none"
-          />
-        </FieldRow>
-        <FieldRow label="Pronouns">
-          <input
-            type="text"
-            value={pronouns}
-            onChange={(e) => setPronouns(e.target.value)}
-            placeholder="e.g. she/her"
-            className="w-full rounded-md border border-stone-200 px-3 py-1.5 text-sm text-black focus:border-black focus:outline-none"
-          />
-        </FieldRow>
-        <FieldRow label="Neighborhood">
-          <NeighborhoodCombobox
-            value={neighborhood}
-            onChange={setNeighborhood}
-            options={LA_NEIGHBORHOODS}
-          />
-        </FieldRow>
-        <FieldRow label="Occupation">
-          <input
-            type="text"
-            value={occupation}
-            onChange={(e) => setOccupation(e.target.value)}
-            placeholder="e.g. Software Engineer"
-            className="w-full rounded-md border border-stone-200 px-3 py-1.5 text-sm text-black focus:border-black focus:outline-none"
-          />
-        </FieldRow>
-      </div>
-
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
-      <div className="flex items-center justify-end gap-3">
+    <div className="py-5">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-1 min-w-0">
+          <span className="font-bold text-[14px] text-black font-sans leading-tight">{label}</span>
+          <span className="text-[14px] text-stone-600 font-sans">{displayValue}</span>
+        </div>
         <button
           type="button"
-          onClick={onCancel}
-          disabled={submitting}
-          className="cursor-pointer rounded-[70px] border border-stone-300 bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-stone-100 disabled:opacity-60"
+          onClick={isEditing ? onCancel : onEdit}
+          className="shrink-0 text-[13px] text-stone-500 hover:text-black transition cursor-pointer font-sans"
         >
-          Cancel
-        </button>
-        <button
-          type="submit"
-          disabled={submitting}
-          className="cursor-pointer rounded-[70px] bg-black px-5 py-2.5 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
-        >
-          {submitting ? 'Saving…' : 'Save changes'}
+          {isEditing ? 'Cancel' : actionLabel}
         </button>
       </div>
-    </form>
+      {isEditing && (
+        <div className="mt-4 flex flex-col gap-3">{children}</div>
+      )}
+    </div>
   )
 }
 
-function FieldRow({
+function BorderedInput({
   label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className="flex flex-col gap-2 px-5 py-3 text-sm sm:flex-row sm:items-center sm:gap-6">
-      <div className="w-40 shrink-0 text-stone-700">{label}</div>
-      <div className="flex-1">{children}</div>
-    </div>
-  )
-}
-
-function AccountPanel({
-  userEmail,
-  onSignOut,
-  profile,
-}: {
-  userEmail: string
-  onSignOut: () => void
-  profile: UserProfile | null
-}) {
-  return (
-    <div className="space-y-8">
-      <div className="overflow-hidden rounded-2xl border border-stone-200 divide-y divide-stone-200 bg-white">
-        <SettingRow label="Email" value={profile?.email ?? userEmail} actionLabel="Change" />
-        <SettingRow
-          label="Username"
-          value={profile?.username ?? '—'}
-          actionLabel="Change"
-        />
-        <SettingRow
-          label="Legal name"
-          value="—"
-          actionLabel="Edit"
-        />
-        <SettingRow
-          label="Phone number"
-          value="—"
-          actionLabel="Edit"
-        />
-        <SettingRow label="Password" value="••••••••" actionLabel="Change" />
-        <SettingRow
-          label="Color mode"
-          value="System"
-          actionLabel="Change"
-        />
-      </div>
-
-      <div className="flex items-center justify-end">
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="cursor-pointer rounded-[70px] border border-stone-300 bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-stone-100"
-        >
-          Sign out
-        </button>
-      </div>
-    </div>
-  )
-}
-
-function SettingRow({
-  label,
-  value,
-  actionLabel,
-}: {
-  label: string
-  value: string
-  actionLabel: string
-}) {
-  return (
-    <div className="flex items-center justify-between px-5 py-4 text-sm">
-      <div>
-        <div className="text-stone-700">{label}</div>
-        <div className="font-medium text-black">{value}</div>
-      </div>
-      <button
-        type="button"
-        className="cursor-pointer rounded-lg border border-stone-200 px-3 py-1.5 text-sm text-black hover:bg-stone-50"
-      >
-        {actionLabel}
-      </button>
-    </div>
-  )
-}
-
-function Row({
-  label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-8">
-      <div className="w-40 text-sm text-stone-700">{label}</div>
-      <div className="flex-1">{children}</div>
-    </div>
-  )
-}
-
-function NeighborhoodCombobox({
   value,
   onChange,
-  options,
+  type = 'text',
+  placeholder,
 }: {
+  label: string
   value: string
   onChange: (v: string) => void
-  options: readonly string[]
+  type?: string
+  placeholder?: string
+}) {
+  return (
+    <div className="border border-stone-300 rounded-[10px] px-4 pt-2.5 pb-2.5 w-72">
+      <div className="text-[11px] text-stone-400 font-sans mb-1">{label}</div>
+      <input
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full text-[15px] text-black font-sans bg-transparent border-none outline-none"
+      />
+    </div>
+  )
+}
+
+function SaveBtn({ saving, onClick }: { saving: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={saving}
+      className="self-start cursor-pointer bg-black text-white text-[13px] font-sans px-6 py-2 rounded-[8px] hover:opacity-80 transition disabled:opacity-50"
+    >
+      {saving ? 'Saving…' : 'Save'}
+    </button>
+  )
+}
+
+// ─── Field components ─────────────────────────────────────────────────────────
+
+function LegalNameField({ value, isEditing, onEdit, onCancel, onSave }: {
+  value: string | null; isEditing: boolean; onEdit: () => void; onCancel: () => void; onSave: (v: string) => Promise<void>
+}) {
+  const parts = (value ?? '').split(' ')
+  const [first, setFirst] = useState(parts[0] ?? '')
+  const [last, setLast] = useState(parts.slice(1).join(' '))
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    const p = (value ?? '').split(' ')
+    setFirst(p[0] ?? '')
+    setLast(p.slice(1).join(' '))
+  }, [value, isEditing])
+
+  return (
+    <InfoRow label="Legal name" displayValue={value || '—'} isEditing={isEditing} onEdit={onEdit} onCancel={onCancel}>
+      <div className="flex gap-3 flex-wrap">
+        <BorderedInput label="First name" value={first} onChange={setFirst} />
+        <BorderedInput label="Last name" value={last} onChange={setLast} />
+      </div>
+      <SaveBtn saving={saving} onClick={async () => { setSaving(true); await onSave(`${first} ${last}`.trim()); setSaving(false) }} />
+    </InfoRow>
+  )
+}
+
+function EmailField({ value }: { value: string }) {
+  return (
+    <div className="py-5">
+      <span className="font-bold text-[14px] text-black font-sans leading-tight block">Email address</span>
+      <span className="text-[14px] text-stone-600 font-sans mt-1 block">{value || '—'}</span>
+    </div>
+  )
+}
+
+function DobField({ value, isEditing, onEdit, onCancel, onSave }: {
+  value: string | null; isEditing: boolean; onEdit: () => void; onCancel: () => void; onSave: (v: string) => Promise<void>
+}) {
+  const [draft, setDraft] = useState(value ?? '')
+  const [saving, setSaving] = useState(false)
+  useEffect(() => { setDraft(value ?? '') }, [value, isEditing])
+
+  return (
+    <InfoRow label="Date of birth" displayValue={value ?? '—'} isEditing={isEditing} onEdit={onEdit} onCancel={onCancel}>
+      <BorderedInput label="Date of birth" value={draft} onChange={setDraft} type="date" />
+      <SaveBtn saving={saving} onClick={async () => { setSaving(true); await onSave(draft); setSaving(false) }} />
+    </InfoRow>
+  )
+}
+
+function PronounsField({ value, isEditing, onEdit, onCancel, onSave }: {
+  value: string | null; isEditing: boolean; onEdit: () => void; onCancel: () => void; onSave: (v: string) => Promise<void>
+}) {
+  const [draft, setDraft] = useState(value ?? '')
+  const [saving, setSaving] = useState(false)
+  useEffect(() => { setDraft(value ?? '') }, [value, isEditing])
+
+  return (
+    <InfoRow label="Pronouns" displayValue={value ?? '—'} isEditing={isEditing} onEdit={onEdit} onCancel={onCancel}>
+      <BorderedInput label="Pronouns" value={draft} onChange={setDraft} placeholder="e.g. she/her" />
+      <SaveBtn saving={saving} onClick={async () => { setSaving(true); await onSave(draft); setSaving(false) }} />
+    </InfoRow>
+  )
+}
+
+function PhoneNumberField({ value, isEditing, onEdit, onCancel, onSave }: {
+  value: string | null; isEditing: boolean; onEdit: () => void; onCancel: () => void; onSave: (v: string) => Promise<void>
+}) {
+  const [draft, setDraft] = useState(value ?? '')
+  const [saving, setSaving] = useState(false)
+  useEffect(() => { setDraft(value ?? '') }, [value, isEditing])
+
+  return (
+    <InfoRow label="Phone number" displayValue={value ?? '—'} isEditing={isEditing} onEdit={onEdit} onCancel={onCancel}>
+      <BorderedInput label="Phone number" value={draft} onChange={setDraft} type="tel" placeholder="e.g. +1 (310) 000-0000" />
+      <SaveBtn saving={saving} onClick={async () => { setSaving(true); await onSave(draft); setSaving(false) }} />
+    </InfoRow>
+  )
+}
+
+function LocationField({ value, isEditing, onEdit, onCancel, onSave }: {
+  value: string | null; isEditing: boolean; onEdit: () => void; onCancel: () => void; onSave: (v: string) => Promise<void>
+}) {
+  const [draft, setDraft] = useState(value ?? '')
+  const [saving, setSaving] = useState(false)
+  useEffect(() => { setDraft(value ?? '') }, [value, isEditing])
+
+  return (
+    <InfoRow label="Location" displayValue={value ?? '—'} isEditing={isEditing} onEdit={onEdit} onCancel={onCancel}>
+      <div className="border border-stone-300 rounded-[10px] px-4 pt-2.5 pb-2.5 w-72">
+        <div className="text-[11px] text-stone-400 font-sans mb-1">Neighborhood</div>
+        <NeighborhoodCombobox value={draft} onChange={setDraft} options={LA_NEIGHBORHOODS} />
+      </div>
+      <SaveBtn saving={saving} onClick={async () => { setSaving(true); await onSave(draft); setSaving(false) }} />
+    </InfoRow>
+  )
+}
+
+function OccupationField({ value, isEditing, onEdit, onCancel, onSave }: {
+  value: string | null; isEditing: boolean; onEdit: () => void; onCancel: () => void; onSave: (v: string) => Promise<void>
+}) {
+  const [draft, setDraft] = useState(value ?? '')
+  const [saving, setSaving] = useState(false)
+  useEffect(() => { setDraft(value ?? '') }, [value, isEditing])
+
+  return (
+    <InfoRow label="Occupation" displayValue={value ?? '—'} isEditing={isEditing} onEdit={onEdit} onCancel={onCancel}>
+      <BorderedInput label="Occupation" value={draft} onChange={setDraft} placeholder="e.g. Software Engineer" />
+      <SaveBtn saving={saving} onClick={async () => { setSaving(true); await onSave(draft); setSaving(false) }} />
+    </InfoRow>
+  )
+}
+
+function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
+  value: string[] | null; isEditing: boolean; onEdit: () => void; onCancel: () => void; onSave: (v: string[]) => Promise<void>
+}) {
+  const current = value ?? []
+  const [selected, setSelected] = useState<Set<string>>(new Set(current))
+  const [saving, setSaving] = useState(false)
+  useEffect(() => { setSelected(new Set(value ?? [])) }, [value, isEditing])
+
+  const toggle = (i: string) => setSelected((prev) => {
+    const next = new Set(prev)
+    if (next.has(i)) next.delete(i); else next.add(i)
+    return next
+  })
+
+  const pills = current.length > 0
+    ? (
+      <div className="flex flex-wrap gap-2 mt-1">
+        {current.map((i) => (
+          <span key={i} className="text-[13px] rounded-[46px] px-4 py-1 font-sans"
+            style={{ background: colors.interestPillBg, color: colors.interestPillText }}>
+            {i}
+          </span>
+        ))}
+      </div>
+    )
+    : '—'
+
+  return (
+    <InfoRow label="Interests" displayValue={pills} actionLabel="Edit" isEditing={isEditing} onEdit={onEdit} onCancel={onCancel}>
+      <div className="flex flex-wrap gap-2">
+        {INTEREST_OPTIONS.map((interest) => {
+          const active = selected.has(interest)
+          return (
+            <button key={interest} type="button" onClick={() => toggle(interest)}
+              className="cursor-pointer text-[13px] rounded-[46px] px-4 py-1.5 font-sans transition"
+              style={active ? { background: '#000', color: '#fff' } : { background: colors.interestPillBg, color: colors.interestPillText }}>
+              {interest}
+            </button>
+          )
+        })}
+      </div>
+      <SaveBtn saving={saving} onClick={async () => { setSaving(true); await onSave([...selected]); setSaving(false) }} />
+    </InfoRow>
+  )
+}
+
+// ─── Neighborhood combobox ────────────────────────────────────────────────────
+
+function NeighborhoodCombobox({ value, onChange, options }: {
+  value: string; onChange: (v: string) => void; options: readonly string[]
 }) {
   const [open, setOpen] = useState(false)
   const [highlight, setHighlight] = useState(0)
-  const containerRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
 
-  const filtered = useMemo(() => {
-    const q = value.trim().toLowerCase()
-    if (!q) return options.slice(0, 10)
-    const starts = options.filter((o) => o.toLowerCase().startsWith(q))
-    const contains = options.filter(
-      (o) => !o.toLowerCase().startsWith(q) && o.toLowerCase().includes(q),
-    )
-    return [...starts, ...contains].slice(0, 10)
-  }, [value, options])
+  const filtered = useMemo(
+    () => value.trim() === '' ? [] : options.filter((o) => o.toLowerCase().includes(value.trim().toLowerCase())),
+    [value, options],
+  )
 
-  useEffect(() => {
-    setHighlight(0)
-  }, [value])
+  useEffect(() => { setHighlight(0) }, [filtered.length])
 
-  useEffect(() => {
-    if (!open) return
-    const handleClick = (e: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
-  }, [open])
+  const pick = (opt: string) => { onChange(opt); setOpen(false) }
 
-  useEffect(() => {
-    if (!open) return
-    const item = listRef.current?.children[highlight] as
-      | HTMLElement
-      | undefined
-    item?.scrollIntoView({ block: 'nearest' })
-  }, [highlight, open])
-
-  const select = (next: string) => {
-    onChange(next)
-    setOpen(false)
-  }
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      setOpen(true)
-      setHighlight((h) => Math.min(h + 1, filtered.length - 1))
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setHighlight((h) => Math.max(h - 1, 0))
-    } else if (e.key === 'Enter') {
-      if (open && filtered[highlight]) {
-        e.preventDefault()
-        select(filtered[highlight])
-      }
-    } else if (e.key === 'Escape') {
-      setOpen(false)
-    }
+  const handleKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!open || filtered.length === 0) return
+    if (e.key === 'ArrowDown') { e.preventDefault(); setHighlight((h) => Math.min(h + 1, filtered.length - 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setHighlight((h) => Math.max(h - 1, 0)) }
+    else if (e.key === 'Enter') { e.preventDefault(); if (filtered[highlight]) pick(filtered[highlight]) }
+    else if (e.key === 'Escape') setOpen(false)
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative">
       <input
+        ref={inputRef}
         type="text"
         value={value}
-        onChange={(e) => {
-          onChange(e.target.value)
-          setOpen(true)
-        }}
+        onChange={(e) => { onChange(e.target.value); setOpen(true) }}
         onFocus={() => setOpen(true)}
-        onKeyDown={handleKeyDown}
-        placeholder="e.g. Koreatown"
-        autoComplete="off"
-        role="combobox"
-        aria-expanded={open}
-        aria-autocomplete="list"
-        className="w-full rounded-md border border-stone-200 px-3 py-1.5 text-sm text-black focus:border-black focus:outline-none"
+        onBlur={() => setTimeout(() => setOpen(false), 120)}
+        onKeyDown={handleKey}
+        placeholder="Search neighborhood…"
+        className="w-full text-[15px] text-black font-sans bg-transparent border-none outline-none"
       />
       {open && filtered.length > 0 && (
-        <ul
-          ref={listRef}
-          role="listbox"
-          className="absolute left-0 right-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-xl border border-stone-200 bg-white p-1 shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
-        >
-          {filtered.map((option, idx) => {
-            const active = idx === highlight
-            return (
-              <li
-                key={option}
-                role="option"
-                aria-selected={active}
-                onMouseDown={(e) => {
-                  e.preventDefault()
-                  select(option)
-                }}
-                onMouseEnter={() => setHighlight(idx)}
-                className={`cursor-pointer rounded-lg px-3 py-2 text-sm transition ${
-                  active
-                    ? 'bg-stone-100 text-black'
-                    : 'text-black hover:bg-stone-50'
-                }`}
-              >
-                {option}
-              </li>
-            )
-          })}
+        <ul ref={listRef} className="absolute left-0 top-full z-50 mt-1 max-h-44 w-64 overflow-auto rounded-xl border border-stone-200 bg-white shadow-lg">
+          {filtered.map((opt, i) => (
+            <li key={opt} onMouseDown={() => pick(opt)}
+              className={`cursor-pointer px-3 py-2 text-sm font-sans ${i === highlight ? 'bg-stone-100' : ''}`}>
+              {opt}
+            </li>
+          ))}
         </ul>
       )}
     </div>

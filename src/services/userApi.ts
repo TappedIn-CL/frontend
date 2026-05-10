@@ -1,10 +1,12 @@
-import api from '../api'
 import { supabase } from './supabaseClient'
 
 export type UserProfile = {
   id: string
   email: string
   username: string | null
+  full_name: string | null
+  avatar_url: string | null
+  phone_number: string | null
   date_of_birth: string | null
   pronouns: string | null
   gender: string | null
@@ -17,6 +19,9 @@ export type UserProfilePatch = Partial<
   Pick<
     UserProfile,
     | 'username'
+    | 'full_name'
+    | 'avatar_url'
+    | 'phone_number'
     | 'date_of_birth'
     | 'pronouns'
     | 'gender'
@@ -25,6 +30,17 @@ export type UserProfilePatch = Partial<
     | 'interests'
   >
 >
+
+export async function uploadAvatar(userId: string, file: File): Promise<string> {
+  const ext = file.name.split('.').pop() ?? 'jpg'
+  const path = `${userId}/avatar.${ext}`
+  const { error } = await supabase.storage
+    .from('avatars')
+    .upload(path, file, { upsert: true, contentType: file.type })
+  if (error) throw error
+  const { data } = supabase.storage.from('avatars').getPublicUrl(path)
+  return data.publicUrl
+}
 
 const ONBOARDING_KEY = 'tappedin:onboarding-complete'
 const JUST_REGISTERED_KEY = 'tappedin:just-registered'
@@ -50,7 +66,7 @@ export function markOnboardingComplete(): void {
 export function clearAllLocalData(): void {
   if (typeof window === 'undefined') return
   try {
-    ;['tappedin:profile-overrides', PREFS_KEY, FAVORITES_KEY, ONBOARDING_KEY, JUST_REGISTERED_KEY].forEach(
+    ;['tappedin:profile-overrides', PREFS_KEY, 'tappedin:favorites', ONBOARDING_KEY, JUST_REGISTERED_KEY].forEach(
       k => window.localStorage.removeItem(k),
     )
   } catch {
@@ -90,6 +106,9 @@ function emptyProfileFor(userId: string, email: string): UserProfile {
     id: userId,
     email,
     username: null,
+    full_name: null,
+    avatar_url: null,
+    phone_number: null,
     date_of_birth: null,
     pronouns: null,
     gender: null,
@@ -114,6 +133,9 @@ export async function getProfile(
         id: userId,
         email,
         username: (data.username as string) ?? null,
+        full_name: (data.full_name as string) ?? null,
+        avatar_url: (data.avatar_url as string) ?? null,
+        phone_number: (data.phone_number as string) ?? null,
         date_of_birth: (data.date_of_birth as string) ?? null,
         pronouns: (data.pronouns as string) ?? null,
         gender: (data.gender as string) ?? null,
@@ -179,54 +201,20 @@ export function writePreferencesLocal(prefs: UserPreferences) {
   }
 }
 
-const FAVORITES_KEY = 'tappedin:favorites'
-
-export function readFavoritesLocal(): string[] {
-  if (typeof window === 'undefined') return []
-  try {
-    const raw = window.localStorage.getItem(FAVORITES_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed.map(String) : []
-  } catch {
-    return []
-  }
+export async function fetchFavoritesFromDB(userId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('users')
+    .select('saved_events')
+    .eq('id', userId)
+    .single()
+  if (error || !data) return []
+  return Array.isArray(data.saved_events) ? (data.saved_events as string[]) : []
 }
 
-export function writeFavoritesLocal(ids: Iterable<string>) {
-  if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(FAVORITES_KEY, JSON.stringify([...ids]))
-  } catch {
-    // ignore
-  }
-}
-
-export async function fetchFavorites(): Promise<string[] | null> {
-  try {
-    const { data } = await api.get<{ event_ids?: string[] } | string[]>(
-      '/users/me/favorites',
-    )
-    if (Array.isArray(data)) return data.map(String)
-    if (data && Array.isArray(data.event_ids)) return data.event_ids.map(String)
-    return []
-  } catch {
-    return null
-  }
-}
-
-export async function saveFavorite(eventId: string): Promise<void> {
-  try {
-    await api.post('/users/me/favorites', { event_id: eventId })
-  } catch {
-    // backend not ready
-  }
-}
-
-export async function unsaveFavorite(eventId: string): Promise<void> {
-  try {
-    await api.delete(`/users/me/favorites/${encodeURIComponent(eventId)}`)
-  } catch {
-    // backend not ready
-  }
+export async function saveFavoritesToDB(userId: string, ids: string[]): Promise<void> {
+  const { error } = await supabase
+    .from('users')
+    .update({ saved_events: ids })
+    .eq('id', userId)
+  if (error) throw error
 }

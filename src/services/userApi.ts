@@ -1,4 +1,5 @@
 import api from '../api'
+import { supabase } from './supabaseClient'
 
 export type UserProfile = {
   id: string
@@ -15,6 +16,7 @@ export type UserProfile = {
 export type UserProfilePatch = Partial<
   Pick<
     UserProfile,
+    | 'username'
     | 'date_of_birth'
     | 'pronouns'
     | 'gender'
@@ -24,23 +26,60 @@ export type UserProfilePatch = Partial<
   >
 >
 
-const LOCAL_PROFILE_KEY = 'tappedin:profile-overrides'
+const ONBOARDING_KEY = 'tappedin:onboarding-complete'
+const JUST_REGISTERED_KEY = 'tappedin:just-registered'
 
-function readOverrides(): UserProfilePatch {
-  if (typeof window === 'undefined') return {}
+export function isOnboardingComplete(): boolean {
+  if (typeof window === 'undefined') return false
   try {
-    const raw = window.localStorage.getItem(LOCAL_PROFILE_KEY)
-    return raw ? (JSON.parse(raw) as UserProfilePatch) : {}
+    return window.localStorage.getItem(ONBOARDING_KEY) === 'true'
   } catch {
-    return {}
+    return false
   }
 }
 
-function writeOverrides(patch: UserProfilePatch) {
+export function markOnboardingComplete(): void {
   if (typeof window === 'undefined') return
   try {
-    const merged = { ...readOverrides(), ...patch }
-    window.localStorage.setItem(LOCAL_PROFILE_KEY, JSON.stringify(merged))
+    window.localStorage.setItem(ONBOARDING_KEY, 'true')
+  } catch {
+    // ignore
+  }
+}
+
+export function clearAllLocalData(): void {
+  if (typeof window === 'undefined') return
+  try {
+    ;['tappedin:profile-overrides', PREFS_KEY, FAVORITES_KEY, ONBOARDING_KEY, JUST_REGISTERED_KEY].forEach(
+      k => window.localStorage.removeItem(k),
+    )
+  } catch {
+    // ignore
+  }
+}
+
+export function setJustRegistered(): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(JUST_REGISTERED_KEY, 'true')
+  } catch {
+    // ignore
+  }
+}
+
+export function isJustRegistered(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.localStorage.getItem(JUST_REGISTERED_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+export function clearJustRegistered(): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.removeItem(JUST_REGISTERED_KEY)
   } catch {
     // ignore
   }
@@ -50,7 +89,7 @@ function emptyProfileFor(userId: string, email: string): UserProfile {
   return {
     id: userId,
     email,
-    username: email.split('@')[0] ?? null,
+    username: null,
     date_of_birth: null,
     pronouns: null,
     gender: null,
@@ -60,35 +99,44 @@ function emptyProfileFor(userId: string, email: string): UserProfile {
   }
 }
 
-function applyOverrides(base: UserProfile): UserProfile {
-  const overrides = readOverrides()
-  return { ...base, ...overrides }
-}
-
 export async function getProfile(
   userId: string,
   email: string,
 ): Promise<UserProfile> {
   try {
-    const { data } = await api.get<UserProfile>('/users/me')
-    if (data && typeof data === 'object' && 'id' in data) {
-      return applyOverrides(data)
+    const { data, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('id', userId)
+      .single()
+    if (!error && data) {
+      return {
+        id: userId,
+        email,
+        username: (data.username as string) ?? null,
+        date_of_birth: (data.date_of_birth as string) ?? null,
+        pronouns: (data.pronouns as string) ?? null,
+        gender: (data.gender as string) ?? null,
+        neighborhood: (data.neighborhood as string) ?? null,
+        occupation: (data.occupation as string) ?? null,
+        interests: Array.isArray(data.interests) ? (data.interests as string[]) : null,
+      }
     }
   } catch {
-    // fall through to local
+    // fall through
   }
-  return applyOverrides(emptyProfileFor(userId, email))
+  return emptyProfileFor(userId, email)
 }
 
 export async function updateProfile(
   patch: UserProfilePatch,
 ): Promise<UserProfilePatch> {
-  writeOverrides(patch)
-  try {
-    await api.patch('/users/me', patch)
-  } catch {
-    // backend not ready — overrides persist locally
-  }
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  if (authError || !user) throw new Error('Not authenticated')
+  const { error } = await supabase
+    .from('users')
+    .upsert({ id: user.id, email: user.email, ...patch })
+  if (error) throw error
   return patch
 }
 

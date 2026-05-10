@@ -12,6 +12,7 @@ import { supabase } from '../services/supabaseClient'
 import {
   getProfile,
   updateProfile,
+  clearJustRegistered,
   type UserProfile,
   type UserProfilePatch,
 } from '../services/userApi'
@@ -94,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     await supabase.auth.signOut()
     setProfile(null)
+    clearJustRegistered()
   }, [])
 
   const value = useMemo<AuthContextValue>(

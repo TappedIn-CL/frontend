@@ -11,7 +11,7 @@ import { runAgentSearch } from '../features/search/agentSearch'
 
 const moodTags = [
   'Chill', 'Hype', 'Creative', 'Adventurous', 'Foodie', 'Music',
-  'Nightlife', 'Comedy', 'Wellness', 'Solo', 'Date Night', 'With Friends',
+  'Nightlife', 'Comedy', 'Wellness', 'Sports', 'Date Night', 'With Friends',
 ] as const
 
 const rotatingPhrases = [
@@ -226,6 +226,7 @@ function Landing() {
   const location = useLocation()
   const [query, setQuery] = useState('')
   const [chatReply, setChatReply] = useState('')
+  const [selectedChips, setSelectedChips] = useState<string[]>([])
   const [authOpen, setAuthOpen] = useState(false)
   const [phraseIndex, setPhraseIndex] = useState(0)
   const [typedText, setTypedText] = useState('')
@@ -328,8 +329,11 @@ function Landing() {
     if (source === 'search') setQuery('')
     else setChatReply('')
 
+    const chipsForRequest = source === 'search' ? selectedChips : []
+    if (source === 'search') setSelectedChips([])
+
     await runAgentSearch(
-      { query: trimmed },
+      { query: trimmed, chips: chipsForRequest },
       {
         onResults: (results) =>
           setChatTurns((prev) =>
@@ -638,16 +642,28 @@ function Landing() {
             </form>
 
             <div className="mt-6 flex max-w-[52rem] flex-wrap justify-center gap-2.5">
-              {moodTags.map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => setQuery(tag)}
-                  className="rounded-full bg-stone-200/95 px-5 py-2 text-[15px] font-medium leading-none text-black shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:bg-stone-300 hover:shadow-[0_10px_20px_rgba(24,24,27,0.08)]"
-                >
-                  {tag}
-                </button>
-              ))}
+              {moodTags.map((tag) => {
+                const isSelected = selectedChips.includes(tag)
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() =>
+                      setSelectedChips((prev) =>
+                        prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
+                      )
+                    }
+                    className={`rounded-full px-5 py-2 text-[15px] font-medium leading-none shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_10px_20px_rgba(24,24,27,0.08)] ${
+                      isSelected
+                        ? 'bg-zinc-900 text-white hover:bg-zinc-800'
+                        : 'bg-stone-200/95 text-black hover:bg-stone-300'
+                    }`}
+                  >
+                    {tag}
+                  </button>
+                )
+              })}
             </div>
           </div>
         </div>

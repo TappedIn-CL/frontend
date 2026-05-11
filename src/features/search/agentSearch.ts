@@ -44,6 +44,9 @@ export async function runAgentSearch(
   handlers: AgentSearchHandlers,
   mockFn: (query: string) => Promise<AgentEventResult[]>,
 ): Promise<void> {
+  // TEMP debug — remove once USE_AGENT_API is on and Network tab shows the payload
+  console.log('[runAgentSearch] request payload:', request)
+
   if (!USE_AGENT_API) {
     try {
       const results = await mockFn(request.query)

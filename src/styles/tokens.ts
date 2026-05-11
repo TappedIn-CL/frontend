@@ -7,6 +7,10 @@ export const colors = {
   textSecondary: '#374151',
   textMuted: '#4b5563',
   surfaceBg: '#FFFFFF',
+  profileHeroBg: '#e9e9e9',
+  tabActivePillBg: '#aaaaaa',
+  interestPillBg: '#efefef',
+  interestPillText: '#747474',
 } as const;
 
 export const textStyles = {

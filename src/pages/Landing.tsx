@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, Heart, Search, SlidersHorizontal, Star } from 'lucide-react'
+import { Heart, Search, SlidersHorizontal, Star } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
 import { APIProvider, AdvancedMarker, Map } from '@vis.gl/react-google-maps'
 import AuthModal from '../components/AuthModal'
 import EventOverlay from '../components/EventOverlay'
 import FilterModal from '../components/FilterModal'
 import type { FilterState } from '../components/FilterModal'
-import { mockEvents } from '../data/mockEvents'
 import { useFavorites } from '../context/FavoritesContext'
 import { runAgentSearch } from '../features/search/agentSearch'
+import { mockEvents } from '../data/mockEvents'
 
 // ─── constants ───────────────────────────────────────────────────────────────
 
@@ -248,7 +248,6 @@ function ResultCardSkeleton() {
 function Landing() {
   const location = useLocation()
   const [query, setQuery] = useState('')
-  const [chatReply, setChatReply] = useState('')
   const [selectedChips, setSelectedChips] = useState<string[]>([])
   const [authOpen, setAuthOpen] = useState(false)
   const [phraseIndex, setPhraseIndex] = useState(0)
@@ -316,7 +315,6 @@ function Landing() {
     if (!location.state || typeof location.state !== 'object') return
     if (!('resetLanding' in location.state)) return
     setQuery('')
-    setChatReply('')
     setChatTurns([])
     setTransitionPhase('idle')
   }, [location.state])
@@ -354,7 +352,6 @@ function Landing() {
   }
 
   const runMockSearch = (searchQuery: string): Promise<SearchEvent[]> =>
-    // Artificial delay so the loading skeleton is visible during development
     new Promise((resolve) => setTimeout(() => resolve(getFilteredEvents(searchQuery)), 400))
 
   const submitPrompt = async (nextPrompt: string, source: 'search' | 'chat') => {
@@ -382,8 +379,7 @@ function Landing() {
       setTransitionPhase('map')
     }
 
-    if (source === 'search') setQuery('')
-    else setChatReply('')
+    setQuery('')
 
     const chipsForRequest = source === 'search' ? selectedChips : []
     if (source === 'search') setSelectedChips([])
@@ -405,7 +401,6 @@ function Landing() {
   }
 
   const handleSearchSubmit = () => submitPrompt(query, 'search')
-  const handleChatReplySubmit = () => submitPrompt(chatReply, 'chat')
   const toggleLiked = (id: string) => toggleFavorite(id)
   const openOverlay = (event: SearchEvent) => setSelectedEvent(event)
   const closeOverlay = () => setSelectedEvent(null)
@@ -569,33 +564,6 @@ function Landing() {
               </div>
             </div>
 
-            {/* In-panel chat composer */}
-            <div className="border-t border-stone-200/75 px-2 pt-4">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                handleChatReplySubmit()
-              }}
-              className="mx-auto flex w-full max-w-[900px] justify-center"
-            >
-                <div className="flex w-full max-w-[760px] items-center gap-2 rounded-full border border-stone-200/90 bg-[linear-gradient(180deg,rgba(249,249,253,0.98),rgba(242,242,248,0.96))] px-4 py-2.5 shadow-[0_12px_24px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.7)]">
-                  <input
-                    type="text"
-                    value={chatReply}
-                    onChange={(e) => setChatReply(e.target.value)}
-                    placeholder="Talk with TappedIn about vibe, budget, neighborhood, or timing..."
-                    className="w-full border-0 bg-transparent px-2 text-[13px] leading-5 text-stone-700 outline-none placeholder:text-stone-600"
-                  />
-                  <button
-                    type="submit"
-                    aria-label="Send chat reply"
-                    className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-full bg-stone-900 text-white shadow-[0_8px_18px_rgba(0,0,0,0.14)] transition hover:scale-[1.02] hover:bg-stone-700"
-                  >
-                    <ArrowUp className="h-4 w-4" />
-                  </button>
-                </div>
-              </form>
-            </div>
           </div>
 
           {/* Google Maps panel */}

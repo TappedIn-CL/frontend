@@ -1,0 +1,177 @@
+import { supabase } from './supabaseClient'
+
+type RawEvent = {
+  id: string
+  title: string
+  description: string | null
+  date: string | null
+  cost: number | null
+  location: string | null
+  category: string
+  special_tags: string | null
+  vibe_tags: string | null
+}
+
+export type DbEvent = {
+  id: string
+  name: string
+  description: string
+  date: string
+  time: string
+  address: string
+  locationName: string
+  category: string
+  priceLabel: string
+  special_tags: string[]
+  vibe_tags: string[]
+  tags: string[]
+  imageUrl?: string
+  recommendationScore: number
+  coords: { lat: number; lng: number }
+  marker: { top: string; left: string }
+}
+
+const LA_CENTER = { lat: 34.05, lng: -118.3 }
+
+function formatDate(iso: string | null): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ''
+  return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`
+}
+
+function formatTime(iso: string | null): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ''
+  const h = d.getHours()
+  const m = d.getMinutes()
+  const ampm = h >= 12 ? 'PM' : 'AM'
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${ampm}`
+}
+
+// Spread markers around LA using a deterministic offset from the event ID
+function pseudoCoords(id: string, idx: number): { lat: number; lng: number } {
+  const a = id.charCodeAt(0) + idx
+  const b = id.charCodeAt(id.length - 1) + idx * 3
+  return {
+    lat: LA_CENTER.lat + ((a % 21) - 10) * 0.014,
+    lng: LA_CENTER.lng + ((b % 25) - 12) * 0.012,
+  }
+}
+
+const TOP_OFFSETS = ['18%', '28%', '38%', '48%', '58%', '68%', '76%']
+const LEFT_OFFSETS = ['18%', '28%', '38%', '48%', '58%', '68%', '78%']
+
+function pseudoMarker(idx: number): { top: string; left: string } {
+  return {
+    top: TOP_OFFSETS[idx % TOP_OFFSETS.length],
+    left: LEFT_OFFSETS[(idx + 3) % LEFT_OFFSETS.length],
+  }
+}
+
+function toDbEvent(raw: RawEvent, idx: number): DbEvent {
+  const priceLabel =
+    raw.cost == null || raw.cost === 0 ? 'Free' : `$${raw.cost}`
+  const locationName =
+    raw.location?.split(',')[0]?.trim() ?? 'Los Angeles'
+
+  return {
+    id: raw.id,
+    name: raw.title,
+    description: raw.description ?? '',
+    date: formatDate(raw.date),
+    time: formatTime(raw.date),
+    address: raw.location ?? 'Los Angeles, CA',
+    locationName,
+    category: raw.category,
+    priceLabel,
+    special_tags: raw.special_tags
+      ? raw.special_tags.split(',').map((s) => s.trim()).filter(Boolean)
+      : [],
+    vibe_tags: raw.vibe_tags
+      ? raw.vibe_tags.split(',').map((s) => s.trim()).filter(Boolean)
+      : [],
+    tags: [raw.category.toLowerCase()],
+    recommendationScore: parseFloat((8.0 + (idx % 10) * 0.1).toFixed(1)),
+    coords: pseudoCoords(raw.id, idx),
+    marker: pseudoMarker(idx),
+  }
+}
+
+const EVENT_FIELDS =
+  'id, title, description, date, cost, location, category, special_tags, vibe_tags'
+
+export async function fetchAllEvents(limit = 60): Promise<DbEvent[]> {
+  const { data, error } = await supabase
+    .from('events')
+    .select(EVENT_FIELDS)
+    .order('date', { ascending: true })
+    .limit(limit)
+  if (error) throw error
+  return (data ?? []).map((e, i) => toDbEvent(e as RawEvent, i))
+}
+
+export async function searchDbEvents(
+  query: string,
+  filters?: {
+    category?: string
+    priceMin?: number
+    priceMax?: number
+    location?: string
+  },
+): Promise<DbEvent[]> {
+  const q = query.trim()
+  if (!q) return []
+
+  const { data, error } = await supabase
+    .from('events')
+    .select(EVENT_FIELDS)
+    .or(
+      `title.ilike.%${q}%,description.ilike.%${q}%,location.ilike.%${q}%,category.ilike.%${q}%,vibe_tags.ilike.%${q}%`,
+    )
+    .order('date', { ascending: true })
+    .limit(30)
+
+  if (error) throw error
+
+  let results = (data ?? []).map((e, i) => toDbEvent(e as RawEvent, i))
+
+  // Client-side filter passes that can't be cleanly chained after .or()
+  if (filters?.category && filters.category !== 'All') {
+    const cat = filters.category.toLowerCase()
+    results = results.filter(
+      (e) =>
+        e.category.toLowerCase().includes(cat) ||
+        e.tags.some((t) => t.includes(cat)),
+    )
+  }
+  if (filters?.priceMax != null) {
+    results = results.filter((e) => {
+      const price =
+        e.priceLabel.toLowerCase() === 'free'
+          ? 0
+          : Number(e.priceLabel.replace(/[^0-9.]/g, ''))
+      return Number.isFinite(price) && price <= filters.priceMax!
+    })
+  }
+  if (filters?.priceMin != null && filters.priceMin > 0) {
+    results = results.filter((e) => {
+      const price =
+        e.priceLabel.toLowerCase() === 'free'
+          ? 0
+          : Number(e.priceLabel.replace(/[^0-9.]/g, ''))
+      return Number.isFinite(price) && price >= filters.priceMin!
+    })
+  }
+  if (filters?.location) {
+    const loc = filters.location.toLowerCase()
+    results = results.filter(
+      (e) =>
+        e.address.toLowerCase().includes(loc) ||
+        e.locationName.toLowerCase().includes(loc),
+    )
+  }
+
+  return results
+}

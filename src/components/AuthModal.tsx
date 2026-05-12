@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import { login } from '../features/auth/login'
 import { register } from '../features/auth/register'
 import { signInWithGoogle } from '../features/auth/googleAuth'
+import { supabase } from '../services/supabaseClient'
+import { clearAllLocalData, setJustRegistered, clearJustRegistered } from '../services/userApi'
 
 type AuthView = 'main' | 'sign-in' | 'create-account'
 
@@ -92,9 +94,28 @@ export default function AuthModal({ open, onClose, initialView = 'main' }: AuthM
         await login(email, password)
         onClose()
       } else {
-        await register(email, password)
-        setError('Account created — check your inbox to confirm before signing in.')
-        setIsSubmitting(false)
+        // Pre-set before the network call — with Supabase auto-confirm,
+        // onAuthStateChange fires during signUp() before the promise resolves,
+        // so the flag must already be in localStorage when that happens.
+        setJustRegistered()
+        try {
+          await register(email, password)
+        } catch (err: unknown) {
+          clearJustRegistered()
+          throw err
+        }
+        // Clear any stale data from a previous account, then re-establish the flag
+        clearAllLocalData()
+        setJustRegistered()
+        // If Supabase auto-confirmed, the user is already signed in.
+        // Close the modal so OnboardingRedirect can navigate cleanly.
+        const { data: { session } } = await supabase.auth.getSession()
+        if (session) {
+          onClose()
+        } else {
+          setError('Account created — check your inbox to confirm before signing in.')
+          setIsSubmitting(false)
+        }
         return
       }
     } catch (err: unknown) {

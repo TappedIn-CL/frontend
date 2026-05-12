@@ -7,7 +7,7 @@ type AuthView = 'main' | 'sign-in' | 'create-account'
 
 function Layout() {
   const location = useLocation()
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
   const { promptSignIn } = useAuthPrompt()
   const navigate = useNavigate()
 
@@ -80,17 +80,28 @@ function Layout() {
             <div className="profile-btn-wrapper" ref={popoverRef}>
               <button
                 onClick={handleProfileClick}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-gray-100 border border-gray-200 text-gray-700 hover:bg-gray-200 transition"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-full overflow-hidden border border-gray-200 bg-gray-100 hover:opacity-80 transition"
                 aria-label={user ? 'Go to profile' : 'Sign in'}
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  className="w-5 h-5"
-                >
-                  <path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5Zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5Z" />
-                </svg>
+                {user ? (
+                  <img
+                    src={
+                      profile?.avatar_url
+                        ?? `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(user.email ?? 'User')}`
+                    }
+                    alt="Profile"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    className="w-5 h-5 text-gray-700"
+                  >
+                    <path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5Zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5Z" />
+                  </svg>
+                )}
               </button>
 
               {!user && popoverOpen && (
@@ -99,7 +110,7 @@ function Layout() {
                     className="profile-popover-btn"
                     onClick={() => openModal('main')}
                   >
-                    Sign In
+                    Sign In/Register
                   </button>
                 </div>
               )}

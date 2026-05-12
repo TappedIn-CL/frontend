@@ -9,18 +9,11 @@ import {
 } from 'react'
 import { useAuth } from './AuthContext'
 import { useAuthPrompt } from './AuthPromptContext'
-import {
-  fetchFavorites,
-  readFavoritesLocal,
-  saveFavorite,
-  unsaveFavorite,
-  writeFavoritesLocal,
-} from '../services/userApi'
+import { fetchFavoritesFromDB, saveFavoritesToDB } from '../services/userApi'
 
 type FavoritesContextValue = {
   favorites: ReadonlySet<string>
   isFavorite: (id: string) => boolean
-  /** Returns true if the toggle was applied; false if the user must sign in first. */
   toggle: (id: string) => boolean
   add: (id: string) => boolean
   remove: (id: string) => boolean
@@ -32,30 +25,21 @@ const FavoritesContext = createContext<FavoritesContextValue | null>(null)
 export function FavoritesProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const { promptSignIn } = useAuthPrompt()
-  const [favorites, setFavorites] = useState<Set<string>>(() => new Set())
+  const [favorites, setFavorites] = useState<Set<string>>(new Set())
 
+  // Load from Supabase when user logs in
   useEffect(() => {
     if (!user) {
       setFavorites(new Set())
       return
     }
-
-    setFavorites(new Set(readFavoritesLocal()))
-
     let cancelled = false
-    void fetchFavorites().then((server) => {
-      if (cancelled || server === null) return
-      setFavorites(new Set(server))
+    void fetchFavoritesFromDB(user.id).then((ids) => {
+      if (cancelled) return
+      setFavorites(new Set(ids))
     })
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [user])
-
-  useEffect(() => {
-    if (!user) return
-    writeFavoritesLocal(favorites)
-  }, [favorites, user])
 
   const requireAuth = useCallback((): boolean => {
     if (!user) {
@@ -68,48 +52,40 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   const add = useCallback(
     (id: string) => {
       if (!requireAuth()) return false
-      setFavorites((prev) => {
-        if (prev.has(id)) return prev
-        const next = new Set(prev)
-        next.add(id)
-        return next
-      })
-      void saveFavorite(id)
+      if (favorites.has(id)) return true
+      const next = new Set(favorites)
+      next.add(id)
+      setFavorites(next)
+      if (user) void saveFavoritesToDB(user.id, [...next])
       return true
     },
-    [requireAuth],
+    [requireAuth, favorites, user],
   )
 
   const remove = useCallback(
     (id: string) => {
       if (!requireAuth()) return false
-      setFavorites((prev) => {
-        if (!prev.has(id)) return prev
-        const next = new Set(prev)
-        next.delete(id)
-        return next
-      })
-      void unsaveFavorite(id)
+      if (!favorites.has(id)) return true
+      const next = new Set(favorites)
+      next.delete(id)
+      setFavorites(next)
+      if (user) void saveFavoritesToDB(user.id, [...next])
       return true
     },
-    [requireAuth],
+    [requireAuth, favorites, user],
   )
 
   const toggle = useCallback(
     (id: string) => {
       if (!requireAuth()) return false
-      const isCurrentlyFav = favorites.has(id)
-      setFavorites((prev) => {
-        const next = new Set(prev)
-        if (next.has(id)) next.delete(id)
-        else next.add(id)
-        return next
-      })
-      if (isCurrentlyFav) void unsaveFavorite(id)
-      else void saveFavorite(id)
+      const next = new Set(favorites)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      setFavorites(next)
+      if (user) void saveFavoritesToDB(user.id, [...next])
       return true
     },
-    [requireAuth, favorites],
+    [requireAuth, favorites, user],
   )
 
   const value = useMemo<FavoritesContextValue>(
@@ -133,8 +109,6 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
 
 export function useFavorites(): FavoritesContextValue {
   const ctx = useContext(FavoritesContext)
-  if (!ctx) {
-    throw new Error('useFavorites must be used within FavoritesProvider')
-  }
+  if (!ctx) throw new Error('useFavorites must be used within FavoritesProvider')
   return ctx
 }

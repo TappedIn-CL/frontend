@@ -335,6 +335,10 @@ function Landing() {
     await runAgentSearch(
       { query: trimmed, chips: chipsForRequest },
       {
+        onPhase: (phase) =>
+          setChatTurns((prev) =>
+            prev.map((t) => (t.id === turnId ? { ...t, phase } : t)),
+          ),
         onResults: (results) =>
           setChatTurns((prev) =>
             prev.map((t) => (t.id === turnId ? { ...t, results, isLoading: false, phase: undefined } : t)),

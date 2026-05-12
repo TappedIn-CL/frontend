@@ -5,8 +5,19 @@ export type UserProfile = {
   email: string
   username: string | null
   full_name: string | null
-  avatar_url: string | null
   phone_number: string | null
+  avatar_url: string | null
+
+  // preferences
+  vibes: string[] | null
+  search_radius: number | null
+  price_range: string | null
+  preferred_days: string[] | null
+  email_notifs: boolean
+  push_notifs: boolean
+  sms_notifs: boolean
+
+  // demographics
   date_of_birth: string | null
   pronouns: string | null
   gender: string | null
@@ -22,14 +33,58 @@ export type UserProfilePatch = Partial<
     | 'full_name'
     | 'avatar_url'
     | 'phone_number'
+
     | 'date_of_birth'
     | 'pronouns'
     | 'gender'
     | 'neighborhood'
     | 'occupation'
     | 'interests'
+    | 'vibes'
+    | 'search_radius'
+    | 'price_range'
+    | 'preferred_days'
+    | 'email_notifs'
+    | 'push_notifs'
+    | 'sms_notifs'
   >
 >
+
+export type UserPreferences = {
+  vibes: string[]
+  searchRadius: number | null
+  priceRange: string
+  preferredDays: string[]
+  emailNotifs: boolean
+  pushNotifs: boolean
+  smsNotifs: boolean
+}
+
+function emptyProfileFor(userId: string, email: string): UserProfile {
+  return {
+    id: userId,
+    email,
+    username: null,
+    full_name: null,
+    avatar_url: null,
+    phone_number: null,
+
+    vibes: null,
+    search_radius: null,
+    price_range: null,
+    preferred_days: null,
+    email_notifs: true,
+    push_notifs: true,
+    sms_notifs: true,
+
+    date_of_birth: null,
+    pronouns: null,
+    gender: null,
+    neighborhood: null,
+    occupation: null,
+    interests: null,
+  }
+}
 
 export async function uploadAvatar(userId: string, file: File): Promise<string> {
   const ext = file.name.split('.').pop() ?? 'jpg'
@@ -101,21 +156,31 @@ export function clearJustRegistered(): void {
   }
 }
 
-function emptyProfileFor(userId: string, email: string): UserProfile {
-  return {
-    id: userId,
-    email,
-    username: null,
-    full_name: null,
-    avatar_url: null,
-    phone_number: null,
-    date_of_birth: null,
-    pronouns: null,
-    gender: null,
-    neighborhood: null,
-    occupation: null,
-    interests: null,
+const LOCAL_PROFILE_KEY = 'tappedin:profile-overrides'
+
+function readOverrides(): UserProfilePatch {
+  if (typeof window === 'undefined') return {}
+  try {
+    const raw = window.localStorage.getItem(LOCAL_PROFILE_KEY)
+    return raw ? (JSON.parse(raw) as UserProfilePatch) : {}
+  } catch {
+    return {}
   }
+}
+
+function writeOverrides(patch: UserProfilePatch) {
+  if (typeof window === 'undefined') return
+  try {
+    const merged = { ...readOverrides(), ...patch }
+    window.localStorage.setItem(LOCAL_PROFILE_KEY, JSON.stringify(merged))
+  } catch {
+    // ignore
+  }
+}
+
+function applyOverrides(base: UserProfile): UserProfile {
+  const overrides = readOverrides()
+  return { ...base, ...overrides }
 }
 
 export async function getProfile(
@@ -136,6 +201,15 @@ export async function getProfile(
         full_name: (data.full_name as string) ?? null,
         avatar_url: (data.avatar_url as string) ?? null,
         phone_number: (data.phone_number as string) ?? null,
+
+        vibes: null,
+        search_radius: null,
+        price_range: null,
+        preferred_days: null,
+        email_notifs: true,
+        push_notifs: true,
+        sms_notifs: true,
+
         date_of_birth: (data.date_of_birth as string) ?? null,
         pronouns: (data.pronouns as string) ?? null,
         gender: (data.gender as string) ?? null,
@@ -162,20 +236,14 @@ export async function updateProfile(
   return patch
 }
 
-export type UserPreferences = {
-  vibes: string[]
-  radiusMiles: number | null
-  priceRange: string
-  daysOfWeek: string[]
-  notifications: { email: boolean; push: boolean; sms: boolean }
-}
-
 export const emptyPreferences: UserPreferences = {
   vibes: [],
-  radiusMiles: null,
+  searchRadius: null,
   priceRange: '',
-  daysOfWeek: [],
-  notifications: { email: false, push: false, sms: false },
+  preferredDays: [],
+  emailNotifs: true,
+  pushNotifs: true,
+  smsNotifs: true,
 }
 
 const PREFS_KEY = 'tappedin:preferences'

@@ -9,6 +9,7 @@ import type { FilterState } from '../components/FilterModal'
 import { mockEvents } from '../data/mockEvents'
 import { useFavorites } from '../context/FavoritesContext'
 import { runAgentSearch } from '../features/search/agentSearch'
+import { listEvents, type EventResponse } from '../api'
 
 // ─── constants ───────────────────────────────────────────────────────────────
 
@@ -352,9 +353,61 @@ function Landing() {
     })
   }
 
+  const toSearchEvent = (event: EventResponse, index: number): SearchEvent => {
+    const visualFallback = searchEvents[index % searchEvents.length]
+    const eventDate = new Date(event.date)
+    const date = Number.isNaN(eventDate.getTime())
+      ? event.date
+      : eventDate.toLocaleDateString('en-US', {
+          month: '2-digit',
+          day: '2-digit',
+          year: 'numeric',
+        })
+    const time = Number.isNaN(eventDate.getTime())
+      ? ''
+      : eventDate.toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+        })
+
+    return {
+      id: event.id,
+      imageUrl: visualFallback.imageUrl,
+      name: event.title,
+      recommendationScore: visualFallback.recommendationScore,
+      time,
+      date,
+      address: event.location ?? 'Los Angeles, CA',
+      category: event.category ?? 'Other',
+      description: event.description ?? 'No description available yet.',
+      tags: [event.category ?? 'Other'].filter(Boolean),
+      locationName: event.location ?? 'Los Angeles',
+      priceLabel: event.cost === 0 ? 'Free' : `$${event.cost}`,
+      marker: visualFallback.marker,
+      coords: visualFallback.coords,
+    }
+  }
+
+  const fetchFilteredEvents = async (searchQuery: string, activeFilters: FilterState) => {
+    try {
+      const events = await listEvents({
+        q: searchQuery,
+        category: activeFilters.category,
+        priceMin: activeFilters.priceMin,
+        priceMax: activeFilters.priceMax,
+        freeOnly: activeFilters.showFreeOnly,
+        dateFrom: activeFilters.dateFrom,
+        dateTo: activeFilters.dateTo,
+      })
+
+      return events.map(toSearchEvent)
+    } catch {
+      return getFilteredEvents(searchQuery)
+    }
+  }
+
   const runMockSearch = (searchQuery: string): Promise<SearchEvent[]> =>
-    // Artificial delay so the loading skeleton is visible during development
-    new Promise((resolve) => setTimeout(() => resolve(getFilteredEvents(searchQuery)), 400))
+    fetchFilteredEvents(searchQuery, filters)
 
   const submitPrompt = async (nextPrompt: string, source: 'search' | 'chat') => {
     const trimmed = nextPrompt.trim()
@@ -405,6 +458,45 @@ function Landing() {
   const toggleLiked = (id: string) => toggleFavorite(id)
   const openOverlay = (event: SearchEvent) => setSelectedEvent(event)
   const closeOverlay = () => setSelectedEvent(null)
+  const handleFilterSave = (nextFilters: FilterState) => {
+    setFilters(nextFilters)
+
+    const turnToRefresh = chatTurns.at(-1)
+    if (!turnToRefresh) return
+
+    setChatTurns((prev) =>
+      prev.map((turn) =>
+        turn.id === turnToRefresh.id
+          ? { ...turn, isLoading: true, phase: 'Applying filters...', error: undefined }
+          : turn,
+      ),
+    )
+
+    fetchFilteredEvents(turnToRefresh.query, nextFilters)
+      .then((results) =>
+        setChatTurns((prev) =>
+          prev.map((turn) =>
+            turn.id === turnToRefresh.id
+              ? { ...turn, results, isLoading: false, phase: undefined }
+              : turn,
+          ),
+        ),
+      )
+      .catch((err) =>
+        setChatTurns((prev) =>
+          prev.map((turn) =>
+            turn.id === turnToRefresh.id
+              ? {
+                  ...turn,
+                  isLoading: false,
+                  phase: undefined,
+                  error: err instanceof Error ? err.message : 'Could not apply filters.',
+                }
+              : turn,
+          ),
+        ),
+      )
+  }
 
   return (
     <section
@@ -418,7 +510,7 @@ function Landing() {
       <FilterModal
         open={filterOpen}
         onClose={() => setFilterOpen(false)}
-        onSave={(nextFilters) => setFilters(nextFilters)}
+        onSave={handleFilterSave}
         initial={filters}
       />
       {selectedEvent && (

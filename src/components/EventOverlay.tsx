@@ -96,7 +96,7 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
             <div className="flex items-center gap-1.5">
               <Star className="h-5 w-5 fill-current text-black" strokeWidth={0} />
               <span className="text-base font-semibold text-black">
-                {fullData.recommendationScore.toFixed(1)} / 10
+                {Math.round(fullData.recommendationScore * 10)}%
               </span>
             </div>
 

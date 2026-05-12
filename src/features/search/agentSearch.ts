@@ -28,6 +28,7 @@ export type AgentEventResult = {
   locationName: string
   priceLabel: string
   marker: { top: string; left: string }
+  coords: { lat: number; lng: number }
 }
 
 export type AgentSearchHandlers = {

@@ -1,13 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, Heart, MapPin, Search, SlidersHorizontal, Star } from 'lucide-react'
+import { Heart, Search, SlidersHorizontal, Star } from 'lucide-react'
 import { useLocation } from 'react-router-dom'
+import { APIProvider, AdvancedMarker, Map } from '@vis.gl/react-google-maps'
 import AuthModal from '../components/AuthModal'
 import EventOverlay from '../components/EventOverlay'
-import { mockEvents } from '../data/mockEvents'
+import FilterModal from '../components/FilterModal'
+import type { FilterState } from '../components/FilterModal'
 import { useFavorites } from '../context/FavoritesContext'
 import { runAgentSearch } from '../features/search/agentSearch'
+import { mockEvents } from '../data/mockEvents'
 
 // ─── constants ───────────────────────────────────────────────────────────────
+
+const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? ''
+const GOOGLE_MAPS_ID = import.meta.env.VITE_GOOGLE_MAPS_ID ?? 'tappedin_map'
+const LA_CENTER = { lat: 34.05, lng: -118.30 }
 
 const moodTags = [
   'Chill', 'Hype', 'Creative', 'Adventurous', 'Foodie', 'Music',
@@ -42,6 +49,7 @@ type SearchEvent = {
   locationName: string
   priceLabel: string
   marker: { top: string; left: string }
+  coords: { lat: number; lng: number }
 }
 
 type ChatTurn = {
@@ -74,6 +82,7 @@ const searchEvents: SearchEvent[] = [
     locationName: 'Westwood',
     priceLabel: '$24',
     marker: { top: '26%', left: '34%' },
+    coords: { lat: 34.0710, lng: -118.4504 },
   },
   {
     id: '2',
@@ -91,6 +100,7 @@ const searchEvents: SearchEvent[] = [
     locationName: 'DTLA',
     priceLabel: '$32',
     marker: { top: '52%', left: '57%' },
+    coords: { lat: 34.0506, lng: -118.2545 },
   },
   {
     id: '3',
@@ -108,6 +118,7 @@ const searchEvents: SearchEvent[] = [
     locationName: 'West Hollywood',
     priceLabel: '$18',
     marker: { top: '33%', left: '46%' },
+    coords: { lat: 34.0837, lng: -118.3742 },
   },
   {
     id: '4',
@@ -125,6 +136,7 @@ const searchEvents: SearchEvent[] = [
     locationName: 'Arts District',
     priceLabel: '$12',
     marker: { top: '58%', left: '61%' },
+    coords: { lat: 34.0418, lng: -118.2354 },
   },
   {
     id: '5',
@@ -142,6 +154,7 @@ const searchEvents: SearchEvent[] = [
     locationName: 'Venice',
     priceLabel: 'Free',
     marker: { top: '72%', left: '22%' },
+    coords: { lat: 33.9870, lng: -118.4730 },
   },
   {
     id: '6',
@@ -159,6 +172,7 @@ const searchEvents: SearchEvent[] = [
     locationName: 'Silver Lake',
     priceLabel: '$10',
     marker: { top: '40%', left: '54%' },
+    coords: { lat: 34.1099, lng: -118.2604 },
   },
 ]
 
@@ -169,17 +183,26 @@ function SearchBarShell({
   onChange,
   placeholder,
   submitLabel,
+  onFilterClick,
 }: {
   value: string
   onChange: (v: string) => void
   placeholder: string
   submitLabel: string
+  onFilterClick?: () => void
 }) {
   return (
     <label className="block">
       <span className="sr-only">Search events</span>
       <div className="flex items-center gap-3 rounded-[1.9rem] border border-white/70 bg-[linear-gradient(180deg,rgba(214,212,219,0.96),rgba(203,201,208,0.92))] px-5 py-4 text-left shadow-[0_18px_40px_rgba(29,25,34,0.12),inset_0_1px_0_rgba(255,255,255,0.45)] backdrop-blur-md transition-all duration-200 ease-out hover:shadow-[0_20px_44px_rgba(29,25,34,0.14),inset_0_1px_0_rgba(255,255,255,0.5)] focus-within:shadow-[0_20px_44px_rgba(29,25,34,0.14),inset_0_1px_0_rgba(255,255,255,0.5)]">
-        <SlidersHorizontal className="h-[18px] w-[18px] flex-none text-stone-700" />
+        <button
+          type="button"
+          aria-label="Open filters"
+          onClick={onFilterClick}
+          className="flex-none text-stone-700 transition hover:text-stone-900"
+        >
+          <SlidersHorizontal className="h-[18px] w-[18px]" />
+        </button>
         <input
           type="text"
           value={value}
@@ -225,7 +248,6 @@ function ResultCardSkeleton() {
 function Landing() {
   const location = useLocation()
   const [query, setQuery] = useState('')
-  const [chatReply, setChatReply] = useState('')
   const [selectedChips, setSelectedChips] = useState<string[]>([])
   const [authOpen, setAuthOpen] = useState(false)
   const [phraseIndex, setPhraseIndex] = useState(0)
@@ -235,6 +257,16 @@ function Landing() {
   const { isFavorite, toggle: toggleFavorite } = useFavorites()
   const [selectedEvent, setSelectedEvent] = useState<SearchEvent | null>(null)
   const [transitionPhase, setTransitionPhase] = useState<TransitionPhase>('idle')
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [filters, setFilters] = useState<FilterState>({
+    category: 'All',
+    priceMin: 0,
+    priceMax: 720,
+    showFreeOnly: false,
+    dateFrom: null,
+    dateTo: null,
+    location: '',
+  })
   const transitionTimeouts = useRef<number[]>([])
 
   const currentPhrase = rotatingPhrases[phraseIndex]
@@ -283,7 +315,6 @@ function Landing() {
     if (!location.state || typeof location.state !== 'object') return
     if (!('resetLanding' in location.state)) return
     setQuery('')
-    setChatReply('')
     setChatTurns([])
     setTransitionPhase('idle')
   }, [location.state])
@@ -291,14 +322,36 @@ function Landing() {
   const getFilteredEvents = (searchQuery: string) => {
     const q = searchQuery.trim().toLowerCase()
     if (!q) return []
-    return searchEvents.filter((event) =>
-      [event.name, event.description, event.address, event.category, event.locationName, ...event.tags]
-        .some((field) => field.toLowerCase().includes(q)),
-    )
+    return searchEvents.filter((event) => {
+      const matchesQuery = [event.name, event.description, event.address, event.category, event.locationName, ...event.tags]
+        .some((field) => field.toLowerCase().includes(q))
+
+      const matchesCategory =
+        filters.category === 'All' ||
+        event.category.toLowerCase().includes(filters.category.toLowerCase()) ||
+        event.tags.some((tag) => tag.toLowerCase().includes(filters.category.toLowerCase()))
+
+      const price = event.priceLabel.toLowerCase() === 'free'
+        ? 0
+        : Number(event.priceLabel.replace(/[^0-9.]/g, ''))
+
+      const matchesPrice =
+        Number.isFinite(price) &&
+        price >= filters.priceMin &&
+        price <= filters.priceMax &&
+        (!filters.showFreeOnly || price === 0)
+
+      const locationFilter = filters.location.trim().toLowerCase()
+      const matchesLocation =
+        !locationFilter ||
+        event.locationName.toLowerCase().includes(locationFilter) ||
+        event.address.toLowerCase().includes(locationFilter)
+
+      return matchesQuery && matchesCategory && matchesPrice && matchesLocation
+    })
   }
 
   const runMockSearch = (searchQuery: string): Promise<SearchEvent[]> =>
-    // Artificial delay so the loading skeleton is visible during development
     new Promise((resolve) => setTimeout(() => resolve(getFilteredEvents(searchQuery)), 400))
 
   const submitPrompt = async (nextPrompt: string, source: 'search' | 'chat') => {
@@ -326,8 +379,7 @@ function Landing() {
       setTransitionPhase('map')
     }
 
-    if (source === 'search') setQuery('')
-    else setChatReply('')
+    setQuery('')
 
     const chipsForRequest = source === 'search' ? selectedChips : []
     if (source === 'search') setSelectedChips([])
@@ -353,7 +405,6 @@ function Landing() {
   }
 
   const handleSearchSubmit = () => submitPrompt(query, 'search')
-  const handleChatReplySubmit = () => submitPrompt(chatReply, 'chat')
   const toggleLiked = (id: string) => toggleFavorite(id)
   const openOverlay = (event: SearchEvent) => setSelectedEvent(event)
   const closeOverlay = () => setSelectedEvent(null)
@@ -367,6 +418,12 @@ function Landing() {
       }`}
     >
       <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
+      <FilterModal
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        onSave={(nextFilters) => setFilters(nextFilters)}
+        initial={filters}
+      />
       {selectedEvent && (
         <EventOverlay event={selectedEvent} onClose={closeOverlay} />
       )}
@@ -511,110 +568,49 @@ function Landing() {
               </div>
             </div>
 
-            {/* In-panel chat composer */}
-            <div className="border-t border-stone-200/75 px-2 pt-4">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                handleChatReplySubmit()
-              }}
-              className="mx-auto flex w-full max-w-[900px] justify-center"
-            >
-                <div className="flex w-full max-w-[760px] items-center gap-2 rounded-full border border-stone-200/90 bg-[linear-gradient(180deg,rgba(249,249,253,0.98),rgba(242,242,248,0.96))] px-4 py-2.5 shadow-[0_12px_24px_rgba(0,0,0,0.05),inset_0_1px_0_rgba(255,255,255,0.7)]">
-                  <input
-                    type="text"
-                    value={chatReply}
-                    onChange={(e) => setChatReply(e.target.value)}
-                    placeholder="Talk with TappedIn about vibe, budget, neighborhood, or timing..."
-                    className="w-full border-0 bg-transparent px-2 text-[13px] leading-5 text-stone-700 outline-none placeholder:text-stone-600"
-                  />
-                  <button
-                    type="submit"
-                    aria-label="Send chat reply"
-                    className="inline-flex h-9 w-9 flex-none items-center justify-center rounded-full bg-stone-900 text-white shadow-[0_8px_18px_rgba(0,0,0,0.14)] transition hover:scale-[1.02] hover:bg-stone-700"
-                  >
-                    <ArrowUp className="h-4 w-4" />
-                  </button>
-                </div>
-              </form>
-            </div>
           </div>
 
-          {/* Mock map panel */}
+          {/* Google Maps panel */}
           <aside
             className={`relative hidden min-h-0 flex-1 overflow-hidden rounded-[32px] border border-white/70 bg-[#ece8df] shadow-[0_20px_60px_rgba(0,0,0,0.08)] transition-all duration-700 ease-out md:block ${
               showMapPanel ? 'translate-x-0 opacity-100 landing-map-panel-enter' : 'pointer-events-none translate-x-10 opacity-0'
             }`}
           >
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.95),_rgba(255,255,255,0)_42%),linear-gradient(135deg,_rgba(255,255,255,0.72),_rgba(237,231,221,0.92))]" />
-            <div className="absolute inset-0 opacity-60 [background-image:linear-gradient(rgba(120,113,108,0.11)_1px,transparent_1px),linear-gradient(90deg,rgba(120,113,108,0.11)_1px,transparent_1px)] [background-position:center_center] [background-size:92px_92px]" />
-            <div className="absolute left-[12%] top-[15%] h-[190px] w-[190px] rounded-full bg-[#d8e4d0]/70 blur-3xl" />
-            <div className="absolute bottom-[11%] right-[15%] h-[220px] w-[220px] rounded-full bg-[#f0d9c7]/70 blur-3xl" />
-
-            <div className="absolute left-[18%] top-[14%] h-[55%] w-[7px] rounded-full bg-white/70" />
-            <div className="absolute left-[24%] top-[16%] h-[6px] w-[58%] rounded-full bg-white/75" />
-            <div className="absolute left-[39%] top-[23%] h-[52%] w-[8px] rounded-full bg-white/65" />
-            <div className="absolute left-[57%] top-[19%] h-[65%] w-[7px] rounded-full bg-white/70" />
-            <div className="absolute left-[28%] top-[44%] h-[6px] w-[45%] rounded-full bg-white/70" />
-            <div className="absolute left-[16%] top-[66%] h-[6px] w-[60%] rounded-full bg-white/75" />
-
-            <div className="absolute inset-x-6 top-6 flex items-center justify-between">
-              <div className="rounded-full bg-white/92 px-4 py-2 text-sm font-medium text-stone-700 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
-                Los Angeles
+            {GOOGLE_MAPS_API_KEY ? (
+              <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
+                <Map
+                  mapId={GOOGLE_MAPS_ID}
+                  defaultCenter={LA_CENTER}
+                  defaultZoom={11}
+                  gestureHandling="greedy"
+                  disableDefaultUI={false}
+                  className="h-full w-full"
+                >
+                  {filteredEvents.map((event) => (
+                    <AdvancedMarker
+                      key={event.id}
+                      position={event.coords}
+                      onClick={() => openOverlay(event)}
+                    >
+                      <div className="rounded-full bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white shadow-[0_12px_24px_rgba(0,0,0,0.18)] transition-transform hover:scale-105">
+                        {event.priceLabel}
+                      </div>
+                    </AdvancedMarker>
+                  ))}
+                </Map>
+              </APIProvider>
+            ) : (
+              <div className="flex h-full w-full items-center justify-center p-10 text-center">
+                <div className="max-w-md space-y-2">
+                  <p className="text-sm font-semibold uppercase tracking-[0.18em] text-stone-600">
+                    Google Maps not configured
+                  </p>
+                  <p className="text-base text-stone-700">
+                    Add <code className="rounded bg-stone-200 px-1.5 py-0.5 text-sm">VITE_GOOGLE_MAPS_API_KEY</code> to your <code className="rounded bg-stone-200 px-1.5 py-0.5 text-sm">frontend/.env</code> file and restart the dev server.
+                  </p>
+                </div>
               </div>
-              <div className="rounded-full bg-white/92 px-4 py-2 text-sm text-stone-700 shadow-[0_10px_30px_rgba(0,0,0,0.08)]">
-                Mock map
-              </div>
-            </div>
-
-            {filteredEvents.map((event) => (
-              <button
-                key={event.id}
-                type="button"
-                className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-stone-900 px-3 py-2 text-xs font-semibold text-white shadow-[0_12px_24px_rgba(0,0,0,0.16)] transition hover:scale-[1.03]"
-                style={{ top: event.marker.top, left: event.marker.left }}
-                aria-label={`${event.name} in ${event.locationName}`}
-              >
-                {event.priceLabel}
-              </button>
-            ))}
-
-            <div className="absolute bottom-6 left-6 max-w-[280px] rounded-[22px] bg-white/92 p-4 shadow-[0_20px_45px_rgba(0,0,0,0.12)]">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-700">
-                Area snapshot
-              </p>
-              <p className="mt-2 text-lg font-semibold text-black">
-                Search results stay paired with their map context.
-              </p>
-              <p className="mt-2 text-sm leading-6 text-stone-600">
-                This is a mock right-side map panel for now, with event markers that
-                track the current filtered results.
-              </p>
-            </div>
-
-            <div className="absolute bottom-6 right-6 flex flex-col gap-3">
-              <button
-                type="button"
-                className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-stone-700 shadow-[0_10px_20px_rgba(0,0,0,0.12)]"
-                aria-label="Current location"
-              >
-                <MapPin className="h-5 w-5" />
-              </button>
-              <button
-                type="button"
-                className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-xl font-medium text-stone-700 shadow-[0_10px_20px_rgba(0,0,0,0.12)]"
-                aria-label="Zoom in"
-              >
-                +
-              </button>
-              <button
-                type="button"
-                className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-xl font-medium text-stone-700 shadow-[0_10px_20px_rgba(0,0,0,0.12)]"
-                aria-label="Zoom out"
-              >
-                -
-              </button>
-            </div>
+            )}
           </aside>
         </div>
       ) : (
@@ -642,6 +638,7 @@ function Landing() {
                 onChange={setQuery}
                 placeholder="I want something relaxing for next weekend..."
                 submitLabel="Search events"
+                onFilterClick={() => setFilterOpen(true)}
               />
             </form>
 
@@ -687,6 +684,7 @@ function Landing() {
             onChange={setQuery}
             placeholder="Refine the search, map area, or mood..."
             submitLabel="Send message"
+            onFilterClick={() => setFilterOpen(true)}
           />
         </form>
       )}

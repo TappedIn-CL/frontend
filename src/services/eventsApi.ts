@@ -33,14 +33,14 @@ export type DbEvent = {
 
 const LA_CENTER = { lat: 34.05, lng: -118.3 }
 
-function formatDate(iso: string | null): string {
+export function formatDate(iso: string | null): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (isNaN(d.getTime())) return ''
   return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`
 }
 
-function formatTime(iso: string | null): string {
+export function formatTime(iso: string | null): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (isNaN(d.getTime())) return ''
@@ -51,7 +51,7 @@ function formatTime(iso: string | null): string {
 }
 
 // Spread markers around LA using a deterministic offset from the event ID
-function pseudoCoords(id: string, idx: number): { lat: number; lng: number } {
+export function pseudoCoords(id: string, idx: number): { lat: number; lng: number } {
   const a = id.charCodeAt(0) + idx
   const b = id.charCodeAt(id.length - 1) + idx * 3
   return {
@@ -63,7 +63,7 @@ function pseudoCoords(id: string, idx: number): { lat: number; lng: number } {
 const TOP_OFFSETS = ['18%', '28%', '38%', '48%', '58%', '68%', '76%']
 const LEFT_OFFSETS = ['18%', '28%', '38%', '48%', '58%', '68%', '78%']
 
-function pseudoMarker(idx: number): { top: string; left: string } {
+export function pseudoMarker(idx: number): { top: string; left: string } {
   return {
     top: TOP_OFFSETS[idx % TOP_OFFSETS.length],
     left: LEFT_OFFSETS[(idx + 3) % LEFT_OFFSETS.length],

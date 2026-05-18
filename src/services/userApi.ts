@@ -272,17 +272,17 @@ export function writePreferencesLocal(prefs: UserPreferences) {
 export async function fetchFavoritesFromDB(userId: string): Promise<string[]> {
   const { data, error } = await supabase
     .from('users')
-    .select('saved_events')
+    .select('favorite_events')
     .eq('id', userId)
     .single()
   if (error || !data) return []
-  return Array.isArray(data.saved_events) ? (data.saved_events as string[]) : []
+  return Array.isArray(data.favorite_events) ? (data.favorite_events as string[]) : []
 }
 
 export async function saveFavoritesToDB(userId: string, ids: string[]): Promise<void> {
   const { error } = await supabase
     .from('users')
-    .update({ saved_events: ids })
+    .update({ favorite_events: ids })
     .eq('id', userId)
   if (error) throw error
 }

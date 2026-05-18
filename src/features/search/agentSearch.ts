@@ -1,4 +1,60 @@
 import { supabase } from '../../services/supabaseClient'
+import { formatDate, formatTime, pseudoCoords, pseudoMarker } from '../../services/eventsApi'
+
+type BackendEvent = {
+  id: string
+  title: string
+  venue_name: string | null
+  city: string | null
+  category: string | null
+  tags: string[] | null
+  vibe_tags: string[] | null
+  price_min: number | null
+  price_max: number | null
+  latitude: number | null
+  longitude: number | null
+  description: string | null
+  address: string | null
+  start_time: string | null
+  end_time: string | null
+  image_url: string | null
+  source_url: string | null
+  score: number
+}
+
+function formatPriceRange(min: number | null, max: number | null): string {
+  const lo = min ?? 0
+  const hi = max ?? 0
+  if (lo === 0 && hi === 0) return 'Free'
+  if (lo === hi) return `$${lo}`
+  if (lo === 0) return `Up to $${hi}`
+  return `$${lo}–$${hi}`
+}
+
+function adaptEvent(e: BackendEvent, idx: number): AgentEventResult {
+  const hasRealCoords =
+    typeof e.latitude === 'number' && typeof e.longitude === 'number' &&
+    !(e.latitude === 0 && e.longitude === 0)
+
+  return {
+    id: e.id,
+    imageUrl: e.image_url ?? undefined,
+    name: e.title,
+    recommendationScore: e.score,
+    time: formatTime(e.start_time),
+    date: formatDate(e.start_time),
+    address: e.address ?? '',
+    category: e.category ?? '',
+    description: e.description ?? '',
+    tags: e.tags ?? [],
+    locationName: e.venue_name?.split(',')[0]?.trim() ?? e.city ?? '',
+    priceLabel: formatPriceRange(e.price_min, e.price_max),
+    marker: pseudoMarker(idx),
+    coords: hasRealCoords
+      ? { lat: e.latitude!, lng: e.longitude! }
+      : pseudoCoords(e.id, idx),
+  }
+}
 
 // Feature flag — flip to true when POST /agent/query backend is ready
 const USE_AGENT_API = true
@@ -101,13 +157,9 @@ async function streamAgentQuery(
               const parsed = JSON.parse(raw) as { phase: string }
               handlers.onPhase?.(parsed.phase)
             } else if (currentEvent === 'results') {
-              const parsed = JSON.parse(raw) as { events: AgentEventResult[]; count: number; latency_ms: number }
-              // Guard against placeholder {} objects from the backend while the API is still
-              // returning incomplete event shapes — filters to renderable events or empty array.
-              const validEvents = (parsed.events ?? []).filter(
-                (e) => typeof e.id === 'string' && typeof e.name === 'string' && typeof e.recommendationScore === 'number',
-              )
-              handlers.onResults(validEvents)
+              const parsed = JSON.parse(raw) as { events: BackendEvent[]; count: number; latency_ms: number }
+              const adapted = (parsed.events ?? []).map((e, i) => adaptEvent(e, i))
+              handlers.onResults(adapted)
               reader.cancel()
               return
             }

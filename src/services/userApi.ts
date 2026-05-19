@@ -189,20 +189,6 @@ function applyOverrides(base: UserProfile): UserProfile {
   return { ...base, ...overrides }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 export async function getProfile(
   userId: string,
   email: string,
@@ -287,15 +273,6 @@ export function writePreferencesLocal(prefs: UserPreferences) {
     // ignore
   }
 }
-
-
-
-
-
-
-
-
-
 
 // fetch current user's favorited event IDS from backend
 export async function fetchFavorites(): Promise<string[]> {

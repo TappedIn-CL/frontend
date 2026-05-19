@@ -12,7 +12,7 @@ function SeeMoreButton() {
   return (
     <button
       type="button"
-      className="inline-flex h-9.25 shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-[70px] bg-[#757575] px-5.25 py-1.75 font-semibold text-[15.4px] text-white transition hover:opacity-90"
+      className="inline-flex h-9.25 shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-[70px] bg-[#f6ad23] px-5.25 py-1.75 font-semibold text-[15.4px] text-white transition hover:opacity-90"
     >
       <Search className="h-[18px] w-[18px]" strokeWidth={2.5} />
       See more
@@ -128,7 +128,7 @@ function ForYou() {
       ];
 
   return (
-    <div className="bg-white">
+    <div className="min-h-screen" style={{ background: 'linear-gradient(to bottom, #ffffff 0%, #ffe4d8 40%, #ffc9b5 100%)' }}>
       {selectedCard && (
         <EventOverlay
           event={selectedCard}

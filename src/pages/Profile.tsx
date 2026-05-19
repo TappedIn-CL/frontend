@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Camera, Heart, LogOut, Pencil } from 'lucide-react'
 import EventCard from '../components/EventCard'
 import EventOverlay, { type EventOverlayEvent } from '../components/EventOverlay'
-import { mockEvents } from '../data/mockEvents'
+import { fetchEventsByIds, type DbEvent } from '../services/eventsApi'
 import { useAuth } from '../context/AuthContext'
 import { useFavorites } from '../context/FavoritesContext'
 import { colors, textStyles } from '../styles/tokens'
@@ -43,7 +43,16 @@ function Profile() {
   const { favorites, toggle, isFavorite } = useFavorites()
 
   const username = profile?.username ?? user?.email?.split('@')[0] ?? 'Username'
-  const favoriteEvents = mockEvents.filter((e) => favorites.has(String(e.id)))
+  const [favoriteEvents, setFavoriteEvents] = useState<DbEvent[]>([])
+
+  useEffect(() => {
+    const ids = [...favorites]
+    let cancelled = false
+    void fetchEventsByIds(ids).then((events) => {
+      if (!cancelled) setFavoriteEvents(events)
+    })
+    return () => { cancelled = true }
+  }, [favorites])
 
   const handleSignOut = async () => {
     await signOut()
@@ -296,7 +305,7 @@ function FavoritesGrid({
   onToggle,
   onSelect,
 }: {
-  events: typeof mockEvents
+  events: DbEvent[]
   isFavorite: (id: string) => boolean
   onToggle: (id: string) => void
   onSelect: (event: EventOverlayEvent) => void
@@ -323,23 +332,23 @@ function FavoritesGrid({
         return (
           <div key={event.id} className="cursor-pointer" onClick={() => onSelect({
             id: event.id,
-            name: event.title,
-            time: '6:00–9:00 PM',
+            name: event.name,
+            time: event.time,
             date: event.date,
-            address: event.location,
-            recommendationScore: 4.7,
-            imageUrl: event.images?.[0],
+            address: event.address,
+            recommendationScore: event.recommendationScore,
+            imageUrl: event.imageUrl,
             description: event.description,
             vibe_tags: event.vibe_tags,
             special_tags: event.special_tags,
           })}>
             <EventCard
-              imageUrl={event.images?.[0]}
-              name={event.title}
-              recommendationScore={4.7}
-              time="6:00–9:00 PM"
-              date="04/22/2026"
-              address={event.location}
+              imageUrl={event.imageUrl}
+              name={event.name}
+              recommendationScore={event.recommendationScore}
+              time={event.time}
+              date={event.date}
+              address={event.address}
               liked={isFavorite(id)}
               onLikeToggle={() => onToggle(id)}
             />

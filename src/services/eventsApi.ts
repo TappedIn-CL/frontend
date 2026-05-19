@@ -9,8 +9,8 @@ type RawEvent = {
   cost: number | null
   location: string | null
   category: string
-  special_tags: string | null
-  vibe_tags: string | null
+  special_tags: string | string[] | null
+  vibe_tags: string | string[] | null
 }
 
 export type DbEvent = {
@@ -30,6 +30,27 @@ export type DbEvent = {
   recommendationScore: number
   coords: { lat: number; lng: number }
   marker: { top: string; left: string }
+}
+
+// backend hydrated event response used to convert favorited event IDs into EventCard data
+type HydratedEvent = {
+  id: string
+  title: string
+  description: string | null
+  category: string | null
+  tags: string[]
+  vibe_tags: string[]
+  venue_name: string | null
+  address: string | null
+  city: string
+  latitude: number | null
+  longitude: number | null
+  price_min: number | null
+  price_max: number | null
+  start_time: string | null
+  end_time: string | null
+  image_url: string | null
+  source_url: string | null
 }
 
 const LA_CENTER = { lat: 34.05, lng: -118.3 }
@@ -76,7 +97,17 @@ function toDbEvent(raw: RawEvent, idx: number): DbEvent {
     raw.cost == null || raw.cost === 0 ? 'Free' : `$${raw.cost}`
   const locationName =
     raw.location?.split(',')[0]?.trim() ?? 'Los Angeles'
-
+  const specialTags = Array.isArray(raw.special_tags)
+    ? raw.special_tags
+    : raw.special_tags
+      ? raw.special_tags.split(',').map((s) => s.trim()).filter(Boolean)
+      : []
+  const vibeTags = Array.isArray(raw.vibe_tags)
+    ? raw.vibe_tags
+    : raw.vibe_tags
+      ? raw.vibe_tags.split(',').map((s) => s.trim()).filter(Boolean)
+      : []
+  
   return {
     id: raw.id,
     name: raw.title,
@@ -87,12 +118,8 @@ function toDbEvent(raw: RawEvent, idx: number): DbEvent {
     locationName,
     category: raw.category,
     priceLabel,
-    special_tags: raw.special_tags
-      ? raw.special_tags.split(',').map((s) => s.trim()).filter(Boolean)
-      : [],
-    vibe_tags: raw.vibe_tags
-      ? raw.vibe_tags.split(',').map((s) => s.trim()).filter(Boolean)
-      : [],
+    special_tags: specialTags,
+    vibe_tags: vibeTags,
     tags: [raw.category.toLowerCase()],
     recommendationScore: parseFloat((8.0 + (idx % 10) * 0.1).toFixed(1)),
     coords: pseudoCoords(raw.id, idx),
@@ -174,6 +201,43 @@ export async function fetchAllEvents(limit = 60): Promise<DbEvent[]> {
     .limit(limit)
   if (error) throw error
   return (data ?? []).map((e, i) => toDbEvent(e as RawEvent, i))
+}
+
+// fetching specific events by ID, e.g. for the "favorite events" tab
+export async function fetchEventsByIds(ids: string[]): Promise<DbEvent[]> {
+  if (ids.length === 0) return []
+
+  const { data } = await api.get<HydratedEvent[]>('/events/by-ids', {
+    params: { ids: ids.join(',') },
+  })
+
+  return (data ?? []).map((event, index) => {
+    const priceLabel =
+      event.price_min == null || event.price_min === 0
+        ? 'Free'
+        : `$${event.price_min}`
+
+    const address = event.address ?? 'Los Angeles, CA'
+
+    return {
+      id: event.id,
+      name: event.title,
+      description: event.description ?? '',
+      date: event.start_time ? formatDate(event.start_time) : '',
+      time: event.start_time ? formatTime(event.start_time) : '',
+      address,
+      locationName: event.venue_name ?? address.split(',')[0]?.trim() ?? 'Los Angeles',
+      category: event.category ?? 'Other',
+      priceLabel,
+      special_tags: event.tags ?? [],
+      vibe_tags: event.vibe_tags ?? [],
+      tags: event.category ? [event.category.toLowerCase()] : [],
+      recommendationScore: parseFloat((8.0 + (index % 10) * 0.1).toFixed(1)),
+      coords: pseudoCoords(event.id, index),
+      marker: pseudoMarker(index),
+      imageUrl: event.image_url ?? undefined,
+    }
+  })
 }
 
 export async function searchDbEvents(

@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient'
+import api from '../api'
 
 export type UserProfile = {
   id: string
@@ -24,6 +25,9 @@ export type UserProfile = {
   neighborhood: string | null
   occupation: string | null
   interests: string[] | null
+
+  // favorite events
+  favorite_events: string[] | null
 }
 
 export type UserProfilePatch = Partial<
@@ -83,6 +87,8 @@ function emptyProfileFor(userId: string, email: string): UserProfile {
     neighborhood: null,
     occupation: null,
     interests: null,
+
+    favorite_events: null,
   }
 }
 
@@ -188,34 +194,33 @@ export async function getProfile(
   email: string,
 ): Promise<UserProfile> {
   try {
-    const { data, error } = await supabase
-      .from('users')
-      .select('*')
-      .eq('id', userId)
-      .single()
-    if (!error && data) {
+    const { data } = await api.get<UserProfile>(`/users/me`)
+
+    if (data) {
       return {
         id: userId,
-        email,
+        email: data.email as string,
         username: (data.username as string) ?? null,
         full_name: (data.full_name as string) ?? null,
         avatar_url: (data.avatar_url as string) ?? null,
         phone_number: (data.phone_number as string) ?? null,
 
-        vibes: null,
-        search_radius: null,
-        price_range: null,
-        preferred_days: null,
-        email_notifs: true,
-        push_notifs: true,
-        sms_notifs: true,
+        vibes: Array.isArray(data.vibes) ? (data.vibes as string[]) : null,
+        search_radius: data.search_radius ?? null,
+        price_range: data.price_range ?? null,
+        preferred_days: Array.isArray(data.preferred_days) ? (data.preferred_days as string[]) : null,
+        email_notifs: data.email_notifs ?? true,
+        push_notifs: data.push_notifs ?? true,
+        sms_notifs: data.sms_notifs ?? true,
 
-        date_of_birth: (data.date_of_birth as string) ?? null,
+        date_of_birth: data.date_of_birth ?? null,
         pronouns: (data.pronouns as string) ?? null,
         gender: (data.gender as string) ?? null,
         neighborhood: (data.neighborhood as string) ?? null,
         occupation: (data.occupation as string) ?? null,
         interests: Array.isArray(data.interests) ? (data.interests as string[]) : null,
+
+        favorite_events: Array.isArray(data.favorite_events) ? (data.favorite_events as string[]) : null,
       }
     }
   } catch {
@@ -269,20 +274,20 @@ export function writePreferencesLocal(prefs: UserPreferences) {
   }
 }
 
-export async function fetchFavoritesFromDB(userId: string): Promise<string[]> {
-  const { data, error } = await supabase
-    .from('users')
-    .select('saved_events')
-    .eq('id', userId)
-    .single()
-  if (error || !data) return []
-  return Array.isArray(data.saved_events) ? (data.saved_events as string[]) : []
+// fetch current user's favorited event IDS from backend
+export async function fetchFavorites(): Promise<string[]> {
+  const { data } = await api.get<{ favorite_events?: string[] }>('/users/me/favorites',)
+  return data.favorite_events ?? []
 }
 
-export async function saveFavoritesToDB(userId: string, ids: string[]): Promise<void> {
-  const { error } = await supabase
-    .from('users')
-    .update({ saved_events: ids })
-    .eq('id', userId)
-  if (error) throw error
+// add an event ID to the current user's favorites in the backend
+export async function saveFavorite(eventId: string): Promise<void> {
+  await api.post('/users/me/favorites', null, {
+    params: { event_id: eventId},
+  })
+}
+
+// remove an event ID from the current user's favorites in the backend
+export async function unsaveFavorite(eventId: string): Promise<void> {
+  await api.delete(`/users/me/favorites/${eventId}`)
 }

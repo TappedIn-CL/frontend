@@ -36,10 +36,8 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false
 
-    void fetchFavorites().then((ids) => {
-      if (cancelled) return
-      setFavorites(new Set(ids))
-    })
+    void fetchFavorites()
+      .then((ids) => { if (!cancelled) setFavorites(new Set(ids)) })
     return () => { cancelled = true }
   }, [user])
 

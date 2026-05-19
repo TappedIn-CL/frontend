@@ -2,9 +2,10 @@ import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import EventCard from "../components/EventCard";
 import EventOverlay from "../components/EventOverlay";
-import { fetchAllEvents, type DbEvent } from "../services/eventsApi";
+import { fetchAllEvents, fetchForYouEvents, type DbEvent } from "../services/eventsApi";
 import { textStyles } from "../styles/tokens";
 import { useFavorites } from "../context/FavoritesContext";
+import { useAuth } from "../context/AuthContext";
 
 type Card = DbEvent;
 
@@ -95,19 +96,33 @@ function Section({
 }
 
 function ForYou() {
+  const [recommendedEvents, setRecommendedEvents] = useState<Card[]>([]);
   const [allEvents, setAllEvents] = useState<Card[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
 
+  const { profile } = useAuth();
+  const { favorites } = useFavorites();
+
   useEffect(() => {
-    fetchAllEvents()
-      .then(setAllEvents)
+    const interests = profile?.interests ?? [];
+    // favorites is a Set<string> of event UUIDs the user has hearted
+    const favoriteIds = Array.from(favorites);
+
+    Promise.all([
+      fetchForYouEvents(interests, favoriteIds),
+      fetchAllEvents(),
+    ])
+      .then(([recommended, all]) => {
+        setRecommendedEvents(recommended);
+        setAllEvents(all);
+      })
       .catch((err) =>
         setError(err instanceof Error ? err.message : "Failed to load events"),
       )
       .finally(() => setLoading(false));
-  }, []);
+  }, [profile?.interests, favorites]);
 
   const chunk = (offset: number, count = 4): Card[] =>
     Array.from(
@@ -115,17 +130,20 @@ function ForYou() {
       (_, i) => allEvents[(offset + i) % allEvents.length],
     );
 
-  const sections = allEvents.length > 0
-    ? [
-        { title: "Recommended for you", cards: chunk(0) },
-        { title: "Recently posted events", cards: chunk(Math.floor(allEvents.length / 3)) },
-        { title: "Popular events in Los Angeles", cards: chunk(Math.floor((allEvents.length * 2) / 3)) },
-      ]
-    : [
-        { title: "Recommended for you", cards: [] },
-        { title: "Recently posted events", cards: [] },
-        { title: "Popular events in Los Angeles", cards: [] },
-      ];
+  const sections = [
+    {
+      title: "Recommended for you",
+      cards: recommendedEvents.length > 0 ? recommendedEvents.slice(0, 4) : chunk(0),
+    },
+    {
+      title: "Recently posted events",
+      cards: chunk(Math.floor(allEvents.length / 3)),
+    },
+    {
+      title: "Popular events in Los Angeles",
+      cards: chunk(Math.floor((allEvents.length * 2) / 3)),
+    },
+  ];
 
   return (
     <div className="min-h-screen" style={{ background: 'linear-gradient(to bottom, #ffffff 0%, #ffe4d8 40%, #ffc9b5 100%)' }}>

@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient'
+import api from '../api'
 
 type RawEvent = {
   id: string
@@ -101,6 +102,69 @@ function toDbEvent(raw: RawEvent, idx: number): DbEvent {
 
 const EVENT_FIELDS =
   'id, title, description, date, cost, location, category, special_tags, vibe_tags'
+
+// Shape returned by GET /for-you (HydratedEventResponse from backend)
+type HydratedEvent = {
+  id: string
+  title: string
+  description: string | null
+  category: string | null
+  tags: string[]
+  vibe_tags: string[]
+  venue_name: string | null
+  address: string | null
+  city: string | null
+  price_min: number | null
+  price_max: number | null
+  start_time: string | null
+  image_url: string | null
+  score: number | null  // Pinecone cosine similarity (0–1); null for fallback events
+}
+
+function hydratedToDbEvent(e: HydratedEvent, idx: number): DbEvent {
+  const priceLabel = !e.price_min || e.price_min === 0 ? 'Free' : `$${e.price_min}`
+  const locationName = e.venue_name ?? e.address?.split(',')[0]?.trim() ?? 'Los Angeles'
+  // Convert Pinecone cosine score (0–1) to a display score (0–10).
+  // Falls back to a placeholder for non-personalised events.
+  const recommendationScore =
+    e.score != null
+      ? parseFloat((e.score * 10).toFixed(1))
+      : parseFloat((8.0 + (idx % 10) * 0.1).toFixed(1))
+  return {
+    id: e.id,
+    name: e.title,
+    description: e.description ?? '',
+    date: formatDate(e.start_time),
+    time: formatTime(e.start_time),
+    address: e.address ?? 'Los Angeles, CA',
+    locationName,
+    category: e.category ?? 'Other',
+    priceLabel,
+    special_tags: e.tags ?? [],
+    vibe_tags: e.vibe_tags ?? [],
+    tags: [e.category?.toLowerCase() ?? 'other'],
+    imageUrl: e.image_url ?? undefined,
+    recommendationScore,
+    coords: pseudoCoords(e.id, idx),
+    marker: pseudoMarker(idx),
+  }
+}
+
+/**
+ * Fetches personalised recommendations from GET /for-you.
+ * Passes the user's interests and favorited event IDs as query params —
+ * no JWT needed since they come straight from AuthContext / FavoritesContext.
+ */
+export async function fetchForYouEvents(
+  interests: string[],
+  favoriteIds: string[],
+): Promise<DbEvent[]> {
+  const params: Record<string, string> = {}
+  if (interests.length) params.interests = interests.join(',')
+  if (favoriteIds.length) params.favorite_ids = favoriteIds.join(',')
+  const { data } = await api.get<HydratedEvent[]>('/for-you', { params })
+  return (data ?? []).map((e, i) => hydratedToDbEvent(e, i))
+}
 
 export async function fetchAllEvents(limit = 60): Promise<DbEvent[]> {
   const { data, error } = await supabase

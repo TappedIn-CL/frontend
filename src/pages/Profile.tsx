@@ -3,12 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { Camera, Heart, LogOut, Pencil } from 'lucide-react'
 import EventCard from '../components/EventCard'
 import EventOverlay, { type EventOverlayEvent } from '../components/EventOverlay'
-import { mockEvents } from '../data/mockEvents'
 import { useAuth } from '../context/AuthContext'
 import { useFavorites } from '../context/FavoritesContext'
 import { colors, textStyles } from '../styles/tokens'
 import type { UserProfile, UserProfilePatch } from '../services/userApi'
 import { uploadAvatar } from '../services/userApi'
+import { fetchEventsByIds, type DbEvent } from '../services/eventsApi'
 
 type MainTab = 'favorites' | 'settings'
 
@@ -43,7 +43,26 @@ function Profile() {
   const { favorites, toggle, isFavorite } = useFavorites()
 
   const username = profile?.username ?? user?.email?.split('@')[0] ?? 'Username'
-  const favoriteEvents = mockEvents.filter((e) => favorites.has(String(e.id)))
+
+  // fetch the event objects for the user's favorited event IDs whenever they change
+  const [favoriteEvents, setFavoriteEvents] = useState<DbEvent[]>([])
+  useEffect(() => {
+    const favoriteIds = [...favorites]
+    if (favoriteIds.length === 0) {
+      setFavoriteEvents([])
+      return
+    }
+
+    let cancelled = false
+    void fetchEventsByIds(favoriteIds).then((events) => {
+      if (cancelled) return
+      setFavoriteEvents(events)
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [favorites])
 
   const handleSignOut = async () => {
     await signOut()
@@ -296,7 +315,7 @@ function FavoritesGrid({
   onToggle,
   onSelect,
 }: {
-  events: typeof mockEvents
+  events: DbEvent[]
   isFavorite: (id: string) => boolean
   onToggle: (id: string) => void
   onSelect: (event: EventOverlayEvent) => void
@@ -320,26 +339,29 @@ function FavoritesGrid({
     <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-5">
       {events.map((event) => {
         const id = String(event.id)
+
         return (
-          <div key={event.id} className="cursor-pointer" onClick={() => onSelect({
-            id: event.id,
-            name: event.title,
-            time: '6:00–9:00 PM',
-            date: event.date,
-            address: event.location,
-            recommendationScore: 4.7,
-            imageUrl: event.images?.[0],
-            description: event.description,
-            vibe_tags: event.vibe_tags,
-            special_tags: event.special_tags,
-          })}>
+          <div
+            role="button"
+            tabIndex={0}
+            key={id}
+            className="cursor-pointer"
+            onClick={() => onSelect(event)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault()
+                onSelect(event)
+              }
+            }}
+          >
             <EventCard
-              imageUrl={event.images?.[0]}
-              name={event.title}
-              recommendationScore={4.7}
-              time="6:00–9:00 PM"
-              date="04/22/2026"
-              address={event.location}
+              imageUrl={event.imageUrl}
+              name={event.name}
+              recommendationScore={event.recommendationScore}
+              time={event.time}
+              date={event.date}
+              address={event.address}
+              priceLabel={event.priceLabel}
               liked={isFavorite(id)}
               onLikeToggle={() => onToggle(id)}
             />

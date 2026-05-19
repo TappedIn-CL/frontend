@@ -52,9 +52,9 @@ function Layout() {
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-gray-900">
-      <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-10 bg-white/90 backdrop-blur">
         <div className="mx-auto max-w-7xl flex items-center justify-between px-6 py-4">
-          <Link to="/" state={{ resetLanding: true }} className="text-xl font-semibold tracking-tight">
+          <Link to="/" state={{ resetLanding: true }} className="text-xl font-semibold tracking-tight text-[#ff5656]">
             TappedIn
           </Link>
 
@@ -70,7 +70,7 @@ function Layout() {
                 <Link
                   to={to}
                   state={linkState}
-                  className="inline-flex h-10.75 w-34 items-center justify-center rounded-[70px] bg-[#757575] px-5.25 py-1.75 font-semibold text-[15.4px] leading-normal text-white transition hover:opacity-90"
+                  className="inline-flex h-10.75 w-34 items-center justify-center rounded-[70px] bg-[#f6ad23] px-5.25 py-1.75 font-semibold text-[15.4px] leading-normal text-white transition hover:opacity-90"
                 >
                   {label}
                 </Link>

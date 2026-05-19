@@ -130,6 +130,16 @@ function toDbEvent(raw: RawEvent, idx: number): DbEvent {
 const EVENT_FIELDS =
   'id, title, description, date, cost, location, category, special_tags, vibe_tags'
 
+export async function fetchEventsByIds(ids: string[]): Promise<DbEvent[]> {
+  if (ids.length === 0) return []
+  const { data, error } = await supabase
+    .from('events')
+    .select(EVENT_FIELDS)
+    .in('id', ids)
+  if (error) throw error
+  return (data ?? []).map((e, i) => toDbEvent(e as RawEvent, i))
+}
+
 export async function fetchAllEvents(limit = 60): Promise<DbEvent[]> {
   const { data, error } = await supabase
     .from('events')

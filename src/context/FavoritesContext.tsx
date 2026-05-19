@@ -9,7 +9,7 @@ import {
 } from 'react'
 import { useAuth } from './AuthContext'
 import { useAuthPrompt } from './AuthPromptContext'
-import { fetchFavoritesFromDB, saveFavoritesToDB } from '../services/userApi'
+import { fetchFavorites, saveFavorite, unsaveFavorite } from '../services/userApi'
 
 type FavoritesContextValue = {
   favorites: ReadonlySet<string>
@@ -27,14 +27,16 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
   const { promptSignIn } = useAuthPrompt()
   const [favorites, setFavorites] = useState<Set<string>>(new Set())
 
-  // Load from Supabase when user logs in
+  // load favorite events from backend when user logs in
   useEffect(() => {
     if (!user) {
       setFavorites(new Set())
       return
     }
+
     let cancelled = false
-    void fetchFavoritesFromDB(user.id).then((ids) => {
+
+    void fetchFavorites().then((ids) => {
       if (cancelled) return
       setFavorites(new Set(ids))
     })
@@ -53,39 +55,53 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     (id: string) => {
       if (!requireAuth()) return false
       if (favorites.has(id)) return true
+
       const next = new Set(favorites)
       next.add(id)
       setFavorites(next)
-      if (user) void saveFavoritesToDB(user.id, [...next])
+
+      void saveFavorite(id)
+
       return true
     },
-    [requireAuth, favorites, user],
+    [requireAuth, favorites],
   )
 
   const remove = useCallback(
     (id: string) => {
       if (!requireAuth()) return false
       if (!favorites.has(id)) return true
+
       const next = new Set(favorites)
       next.delete(id)
       setFavorites(next)
-      if (user) void saveFavoritesToDB(user.id, [...next])
+
+      void unsaveFavorite(id)
+
       return true
     },
-    [requireAuth, favorites, user],
+    [requireAuth, favorites],
   )
 
   const toggle = useCallback(
     (id: string) => {
       if (!requireAuth()) return false
+
       const next = new Set(favorites)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
+
+      if (next.has(id)) {
+        next.delete(id)
+        void unsaveFavorite(id)
+      } else {
+        next.add(id)
+        void saveFavorite(id)
+      }
+
       setFavorites(next)
-      if (user) void saveFavoritesToDB(user.id, [...next])
+
       return true
     },
-    [requireAuth, favorites, user],
+    [requireAuth, favorites],
   )
 
   const value = useMemo<FavoritesContextValue>(

@@ -3,12 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import { Camera, Heart, LogOut, Pencil } from 'lucide-react'
 import EventCard from '../components/EventCard'
 import EventOverlay, { type EventOverlayEvent } from '../components/EventOverlay'
-import { fetchEventsByIds, type DbEvent } from '../services/eventsApi'
 import { useAuth } from '../context/AuthContext'
 import { useFavorites } from '../context/FavoritesContext'
 import { colors, textStyles } from '../styles/tokens'
 import type { UserProfile, UserProfilePatch } from '../services/userApi'
 import { uploadAvatar } from '../services/userApi'
+import { fetchEventsByIds, type DbEvent } from '../services/eventsApi'
 
 type MainTab = 'favorites' | 'settings'
 
@@ -43,15 +43,25 @@ function Profile() {
   const { favorites, toggle, isFavorite } = useFavorites()
 
   const username = profile?.username ?? user?.email?.split('@')[0] ?? 'Username'
-  const [favoriteEvents, setFavoriteEvents] = useState<DbEvent[]>([])
 
+  // fetch the event objects for the user's favorited event IDs whenever they change
+  const [favoriteEvents, setFavoriteEvents] = useState<DbEvent[]>([])
   useEffect(() => {
-    const ids = [...favorites]
+    const favoriteIds = [...favorites]
+    if (favoriteIds.length === 0) {
+      setFavoriteEvents([])
+      return
+    }
+
     let cancelled = false
-    void fetchEventsByIds(ids).then((events) => {
-      if (!cancelled) setFavoriteEvents(events)
+    void fetchEventsByIds(favoriteIds).then((events) => {
+      if (cancelled) return
+      setFavoriteEvents(events)
     })
-    return () => { cancelled = true }
+
+    return () => {
+      cancelled = true
+    }
   }, [favorites])
 
   const handleSignOut = async () => {
@@ -329,19 +339,21 @@ function FavoritesGrid({
     <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-5">
       {events.map((event) => {
         const id = String(event.id)
+
         return (
-          <div key={event.id} className="cursor-pointer" onClick={() => onSelect({
-            id: event.id,
-            name: event.name,
-            time: event.time,
-            date: event.date,
-            address: event.address,
-            recommendationScore: event.recommendationScore,
-            imageUrl: event.imageUrl,
-            description: event.description,
-            vibe_tags: event.vibe_tags,
-            special_tags: event.special_tags,
-          })}>
+          <div
+            role="button"
+            tabIndex={0}
+            key={id}
+            className="cursor-pointer"
+            onClick={() => onSelect(event)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault()
+                onSelect(event)
+              }
+            }}
+          >
             <EventCard
               imageUrl={event.imageUrl}
               name={event.name}
@@ -349,6 +361,7 @@ function FavoritesGrid({
               time={event.time}
               date={event.date}
               address={event.address}
+              priceLabel={event.priceLabel}
               liked={isFavorite(id)}
               onLikeToggle={() => onToggle(id)}
             />

@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import EventCard from "../components/EventCard";
 import EventOverlay from "../components/EventOverlay";
 import { fetchAllEvents, fetchForYouEvents, type DbEvent } from "../services/eventsApi";
@@ -105,10 +105,18 @@ function ForYou() {
   const { profile } = useAuth();
   const { favorites } = useFavorites();
 
+  // Keeps the ref in sync with the latest favorites on every heart toggle.
+  // This is cheap — just one assignment, no fetch triggered.
+  const favoritesRef = useRef(favorites);
+  useEffect(() => {
+    favoritesRef.current = favorites;
+  }, [favorites]);
+
+  // Fetches recommendations only on mount, navigation, or interest change.
+  // Reads favoritesRef.current for the latest favorites without subscribing to them.
   useEffect(() => {
     const interests = profile?.interests ?? [];
-    // favorites is a Set<string> of event UUIDs the user has hearted
-    const favoriteIds = Array.from(favorites);
+    const favoriteIds = Array.from(favoritesRef.current);
 
     Promise.all([
       fetchForYouEvents(interests, favoriteIds),
@@ -122,7 +130,7 @@ function ForYou() {
         setError(err instanceof Error ? err.message : "Failed to load events"),
       )
       .finally(() => setLoading(false));
-  }, [profile?.interests, favorites]);
+  }, [profile?.interests]);
 
   const chunk = (offset: number, count = 4): Card[] =>
     Array.from(

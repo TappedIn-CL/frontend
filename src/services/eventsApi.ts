@@ -32,27 +32,6 @@ export type DbEvent = {
   marker: { top: string; left: string }
 }
 
-// backend hydrated event response used to convert favorited event IDs into EventCard data
-type HydratedEvent = {
-  id: string
-  title: string
-  description: string | null
-  category: string | null
-  tags: string[]
-  vibe_tags: string[]
-  venue_name: string | null
-  address: string | null
-  city: string
-  latitude: number | null
-  longitude: number | null
-  price_min: number | null
-  price_max: number | null
-  start_time: string | null
-  end_time: string | null
-  image_url: string | null
-  source_url: string | null
-}
-
 const LA_CENTER = { lat: 34.05, lng: -118.3 }
 
 export function formatDate(iso: string | null): string {

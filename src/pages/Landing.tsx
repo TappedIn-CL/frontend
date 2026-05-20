@@ -192,8 +192,7 @@ function SearchBarShell({
   onFilterClick?: () => void
 }) {
   return (
-    <label className="block">
-      <span className="sr-only">Search events</span>
+    <div>
       <div className="flex items-center gap-3 rounded-[1.9rem] border border-white/70 bg-[linear-gradient(180deg,rgba(214,212,219,0.96),rgba(203,201,208,0.92))] px-5 py-4 text-left shadow-[0_18px_40px_rgba(29,25,34,0.12),inset_0_1px_0_rgba(255,255,255,0.45)] backdrop-blur-md transition-all duration-200 ease-out hover:shadow-[0_20px_44px_rgba(29,25,34,0.14),inset_0_1px_0_rgba(255,255,255,0.5)] focus-within:shadow-[0_20px_44px_rgba(29,25,34,0.14),inset_0_1px_0_rgba(255,255,255,0.5)]">
         <button
           type="button"
@@ -218,7 +217,7 @@ function SearchBarShell({
           <Search className="h-[18px] w-[18px]" />
         </button>
       </div>
-    </label>
+    </div>
   )
 }
 

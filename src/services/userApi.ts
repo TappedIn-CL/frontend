@@ -218,7 +218,9 @@ export async function getProfile(
         gender: (data.gender as string) ?? null,
         neighborhood: (data.neighborhood as string) ?? null,
         occupation: (data.occupation as string) ?? null,
-        interests: Array.isArray(data.interests) ? (data.interests as string[]) : null,
+        interests: Array.isArray(data.interests)
+          ? (data.interests as string[]).filter((i): i is string => Boolean(i))
+          : null,
 
         favorite_events: Array.isArray(data.favorite_events) ? (data.favorite_events as string[]) : null,
       }
@@ -274,17 +276,16 @@ export function writePreferencesLocal(prefs: UserPreferences) {
   }
 }
 
-// fetch current user's favorited event IDS from backend
+// fetch current user's favorited event IDs from backend
+// GET /users/me/favorites now returns HydratedEventResponse[] — extract IDs
 export async function fetchFavorites(): Promise<string[]> {
-  const { data } = await api.get<{ favorite_events?: string[] }>('/users/me/favorites',)
-  return data.favorite_events ?? []
+  const { data } = await api.get<{ id: string }[]>('/users/me/favorites')
+  return (data ?? []).map((e) => e.id)
 }
 
 // add an event ID to the current user's favorites in the backend
 export async function saveFavorite(eventId: string): Promise<void> {
-  await api.post('/users/me/favorites', null, {
-    params: { event_id: eventId},
-  })
+  await api.post('/users/me/favorites', { event_id: eventId })
 }
 
 // remove an event ID from the current user's favorites in the backend

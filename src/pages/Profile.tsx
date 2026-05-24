@@ -667,10 +667,10 @@ function OccupationField({ value, isEditing, onEdit, onCancel, onSave }: {
 function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
   value: string[] | null; isEditing: boolean; onEdit: () => void; onCancel: () => void; onSave: (v: string[]) => Promise<void>
 }) {
-  const current = value ?? []
+  const current = (value ?? []).filter(Boolean)
   const [selected, setSelected] = useState<Set<string>>(new Set(current))
   const [saving, setSaving] = useState(false)
-  useEffect(() => { setSelected(new Set(value ?? [])) }, [value, isEditing])
+  useEffect(() => { setSelected(new Set((value ?? []).filter(Boolean))) }, [value, isEditing])
 
   const toggle = (i: string) => setSelected((prev) => {
     const next = new Set(prev)
@@ -705,7 +705,7 @@ function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
           )
         })}
       </div>
-      <SaveBtn saving={saving} onClick={async () => { setSaving(true); await onSave([...selected]); setSaving(false) }} />
+      <SaveBtn saving={saving} onClick={async () => { setSaving(true); await onSave([...selected].filter(Boolean)); setSaving(false) }} />
     </InfoRow>
   )
 }

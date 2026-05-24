@@ -157,19 +157,12 @@ function hydratedToDbEvent(e: HydratedEvent, idx: number): DbEvent {
 }
 
 /**
- * Fetches personalised recommendations from GET /for-you.
- * Passes the user's interests and favorited event IDs as query params —
- * no JWT needed since they come straight from AuthContext / FavoritesContext.
+ * Fetches personalised recommendations from GET /agent/for-you.
+ * Profile is loaded server-side from the JWT — no params needed.
  */
-export async function fetchForYouEvents(
-  interests: string[],
-  favoriteIds: string[],
-): Promise<DbEvent[]> {
-  const params: Record<string, string> = {}
-  if (interests.length) params.interests = interests.join(',')
-  if (favoriteIds.length) params.favorite_ids = favoriteIds.join(',')
-  const { data } = await api.get<HydratedEvent[]>('/for-you', { params })
-  return (data ?? []).map((e, i) => hydratedToDbEvent(e, i))
+export async function fetchForYouEvents(): Promise<DbEvent[]> {
+  const { data } = await api.get<{ events: HydratedEvent[] }>('/agent/for-you')
+  return (data?.events ?? []).map((e, i) => hydratedToDbEvent(e, i))
 }
 
 export async function fetchAllEvents(limit = 60): Promise<DbEvent[]> {

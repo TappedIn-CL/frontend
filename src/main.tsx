@@ -6,19 +6,22 @@ import '@fontsource/inter/700.css'
 import { AuthProvider } from './context/AuthContext'
 import { AuthPromptProvider } from './context/AuthPromptContext'
 import { FavoritesProvider } from './context/FavoritesContext'
+import { LocationProvider } from './context/LocationContext'
 import './index.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <AuthProvider>
-        <AuthPromptProvider>
-          <FavoritesProvider>
-            <App />
-          </FavoritesProvider>
-        </AuthPromptProvider>
-      </AuthProvider>
+      <LocationProvider>
+        <AuthProvider>
+          <AuthPromptProvider>
+            <FavoritesProvider>
+              <App />
+            </FavoritesProvider>
+          </AuthPromptProvider>
+        </AuthProvider>
+      </LocationProvider>
     </BrowserRouter>
   </StrictMode>,
 )

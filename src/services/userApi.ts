@@ -28,6 +28,9 @@ export type UserProfile = {
 
   // favorite events
   favorite_events: string[] | null
+
+  // going to (calendar RSVPs)
+  going_to_events: string[] | null
 }
 
 export type UserProfilePatch = Partial<
@@ -89,6 +92,7 @@ function emptyProfileFor(userId: string, email: string): UserProfile {
     interests: null,
 
     favorite_events: null,
+    going_to_events: null,
   }
 }
 
@@ -223,6 +227,7 @@ export async function getProfile(
           : null,
 
         favorite_events: Array.isArray(data.favorite_events) ? (data.favorite_events as string[]) : null,
+        going_to_events: Array.isArray(data.going_to_events) ? (data.going_to_events as string[]) : null,
       }
     }
   } catch {
@@ -234,12 +239,7 @@ export async function getProfile(
 export async function updateProfile(
   patch: UserProfilePatch,
 ): Promise<UserProfilePatch> {
-  const { data: { user }, error: authError } = await supabase.auth.getUser()
-  if (authError || !user) throw new Error('Not authenticated')
-  const { error } = await supabase
-    .from('users')
-    .upsert({ id: user.id, email: user.email, ...patch })
-  if (error) throw error
+  await api.patch('/users/me', patch)
   return patch
 }
 
@@ -277,18 +277,32 @@ export function writePreferencesLocal(prefs: UserPreferences) {
 }
 
 // fetch current user's favorited event IDs from backend
-// GET /users/me/favorites now returns HydratedEventResponse[] — extract IDs
 export async function fetchFavorites(): Promise<string[]> {
-  const { data } = await api.get<{ id: string }[]>('/users/me/favorites')
-  return (data ?? []).map((e) => e.id)
+  const { data } = await api.get<{ favorite_events: string[] }>('/users/me/favorites')
+  return data?.favorite_events ?? []
 }
 
 // add an event ID to the current user's favorites in the backend
 export async function saveFavorite(eventId: string): Promise<void> {
-  await api.post('/users/me/favorites', { event_id: eventId })
+  await api.post('/users/me/favorites', null, { params: { event_id: eventId } })
 }
 
 // remove an event ID from the current user's favorites in the backend
 export async function unsaveFavorite(eventId: string): Promise<void> {
   await api.delete(`/users/me/favorites/${eventId}`)
+}
+
+// ─── Going To ─────────────────────────────────────────────────────────────────
+
+export async function fetchGoingTo(): Promise<string[]> {
+  const { data } = await api.get<{ going_to_events: string[] }>('/users/me/going-to')
+  return data?.going_to_events ?? []
+}
+
+export async function addGoingTo(eventId: string): Promise<void> {
+  await api.post('/users/me/going-to', null, { params: { event_id: eventId } })
+}
+
+export async function removeGoingTo(eventId: string): Promise<void> {
+  await api.delete(`/users/me/going-to/${eventId}`)
 }

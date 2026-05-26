@@ -10,6 +10,7 @@ import Saved from "./pages/Saved";
 import EventDetail from "./pages/EventDetail";
 import ForYou from "./pages/ForYou";
 import Onboarding from "./pages/Onboarding";
+import FriendCalendar from "./pages/FriendCalendar";
 import { useAuth } from "./context/AuthContext";
 import { isJustRegistered, clearAllLocalData, setJustRegistered } from "./services/userApi";
 
@@ -86,6 +87,7 @@ function App() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/saved" element={<Saved />} />
           <Route path="/events/:id" element={<EventDetail />} />
+          <Route path="/friend/:userId/calendar" element={<FriendCalendar />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

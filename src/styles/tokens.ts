@@ -11,6 +11,8 @@ export const colors = {
   tabActivePillBg: '#aaaaaa',
   interestPillBg: '#efefef',
   interestPillText: '#747474',
+  calendarEventDot: '#f6ad23',   // brand orange for going-to event days
+  calendarToday: '#f0f0f0',      // light gray ring for today
 } as const;
 
 export const textStyles = {

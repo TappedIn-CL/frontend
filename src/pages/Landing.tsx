@@ -9,6 +9,7 @@ import type { FilterState } from '../components/FilterModal'
 import { useFavorites } from '../context/FavoritesContext'
 import { runAgentSearch } from '../features/search/agentSearch'
 import { mockEvents } from '../data/mockEvents'
+import StreamingLoadIndicator from '../components/StreamingLoadIndicator'
 
 // ─── constants ───────────────────────────────────────────────────────────────
 
@@ -261,26 +262,6 @@ function SearchBarShell({
   )
 }
 
-// ─── skeleton ────────────────────────────────────────────────────────────────
-
-function ResultCardSkeleton() {
-  return (
-    <div className="overflow-hidden rounded-[22px] bg-white shadow-[0_10px_24px_rgba(0,0,0,0.08)]">
-      <div className="grid gap-0 sm:grid-cols-[180px_minmax(0,1fr)]">
-        <div className="h-[160px] animate-pulse bg-stone-200 sm:h-full" />
-        <div className="flex flex-col gap-3 p-4">
-          <div className="h-5 w-2/3 animate-pulse rounded-md bg-stone-200" />
-          <div className="h-4 w-1/3 animate-pulse rounded-md bg-stone-200" />
-          <div className="space-y-2">
-            <div className="h-3 w-full animate-pulse rounded bg-stone-100" />
-            <div className="h-3 w-5/6 animate-pulse rounded bg-stone-100" />
-          </div>
-          <div className="h-3 w-1/2 animate-pulse rounded bg-stone-100" />
-        </div>
-      </div>
-    </div>
-  )
-}
 
 // ─── component ────────────────────────────────────────────────────────────────
 
@@ -536,14 +517,7 @@ function Landing() {
                       <div className="flex justify-start">
                         <div className="max-w-[88%] rounded-[24px] rounded-tl-[8px] bg-[#f6f2ea] px-5 py-4 text-sm text-stone-700 shadow-[0_12px_28px_rgba(0,0,0,0.06)]">
                           {turn.isLoading ? (
-                            <>
-                              <p className="text-[15px] leading-6 text-stone-500">{turn.phase ?? 'Searching events...'}</p>
-                              <div className="mt-4 space-y-3">
-                                <ResultCardSkeleton />
-                                <ResultCardSkeleton />
-                                <ResultCardSkeleton />
-                              </div>
-                            </>
+                            <StreamingLoadIndicator phase={turn.phase ?? 'Searching events...'} />
                           ) : turn.error ? (
                             <p className="text-[15px] leading-6 text-red-600">{turn.error}</p>
                           ) : hasResults ? (

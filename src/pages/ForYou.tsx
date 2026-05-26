@@ -6,6 +6,7 @@ import { fetchAllEvents, fetchForYouEvents, type DbEvent } from "../services/eve
 import { textStyles } from "../styles/tokens";
 import { useFavorites } from "../context/FavoritesContext";
 import { useAuth } from "../context/AuthContext";
+import { useFriendAttendance, type AttendingFriend } from "../hooks/useFriendAttendance";
 
 type Card = DbEvent;
 
@@ -40,12 +41,14 @@ function Section({
   isLast,
   onCardSelect,
   loading,
+  getFriendsAttending,
 }: {
   title: string;
   cards: Card[];
   isLast: boolean;
   onCardSelect: (card: Card) => void;
   loading: boolean;
+  getFriendsAttending: (eventId: string) => AttendingFriend[];
 }) {
   const { isFavorite, toggle } = useFavorites();
   return (
@@ -84,6 +87,7 @@ function Section({
                     priceLabel={card.priceLabel}
                     liked={isFavorite(favId)}
                     onLikeToggle={() => toggle(favId)}
+                    friendsAttending={getFriendsAttending(favId)}
                   />
                 </div>
               );
@@ -103,6 +107,7 @@ function ForYou() {
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
 
   useAuth();
+  const getFriendsAttending = useFriendAttendance();
 
   // Fetches recommendations once on mount.
   useEffect(() => {
@@ -162,6 +167,7 @@ function ForYou() {
             isLast={idx === sections.length - 1}
             onCardSelect={setSelectedCard}
             loading={loading}
+            getFriendsAttending={getFriendsAttending}
           />
         ))}
       </div>

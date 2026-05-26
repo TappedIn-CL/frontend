@@ -161,8 +161,8 @@ function hydratedToDbEvent(e: HydratedEvent, idx: number): DbEvent {
  * Profile is loaded server-side from the JWT — no params needed.
  */
 export async function fetchForYouEvents(): Promise<DbEvent[]> {
-  const { data } = await api.get<HydratedEvent[]>('/for-you')
-  return (data ?? []).map((e, i) => hydratedToDbEvent(e, i))
+  const { data } = await api.get<{ events: HydratedEvent[]; count: number }>('/agent/for-you')
+  return (data?.events ?? []).map((e, i) => hydratedToDbEvent(e, i))
 }
 
 export async function fetchAllEvents(limit = 60): Promise<DbEvent[]> {

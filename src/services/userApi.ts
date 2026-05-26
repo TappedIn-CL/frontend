@@ -166,33 +166,6 @@ export function clearJustRegistered(): void {
   }
 }
 
-const LOCAL_PROFILE_KEY = 'tappedin:profile-overrides'
-
-function readOverrides(): UserProfilePatch {
-  if (typeof window === 'undefined') return {}
-  try {
-    const raw = window.localStorage.getItem(LOCAL_PROFILE_KEY)
-    return raw ? (JSON.parse(raw) as UserProfilePatch) : {}
-  } catch {
-    return {}
-  }
-}
-
-function writeOverrides(patch: UserProfilePatch) {
-  if (typeof window === 'undefined') return
-  try {
-    const merged = { ...readOverrides(), ...patch }
-    window.localStorage.setItem(LOCAL_PROFILE_KEY, JSON.stringify(merged))
-  } catch {
-    // ignore
-  }
-}
-
-function applyOverrides(base: UserProfile): UserProfile {
-  const overrides = readOverrides()
-  return { ...base, ...overrides }
-}
-
 export async function getProfile(
   userId: string,
   email: string,

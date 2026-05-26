@@ -1,20 +1,23 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import { useAuth } from '../context/AuthContext'
 import { markOnboardingComplete, clearJustRegistered } from '../services/userApi'
+import logoIcon from '../assets/logo-icon.png'
 
 type Step = 'info' | 'interests'
 
+// Categories match the Figma — PNGs go in public/interests/
 const INTERESTS = [
-  { id: 'music',      label: 'Music',        emoji: '🎵' },
-  { id: 'nightlife',  label: 'Nightlife',    emoji: '🌙' },
-  { id: 'sports',     label: 'Sports',       emoji: '🏆' },
-  { id: 'food',       label: 'Food & Drink', emoji: '🍽️' },
-  { id: 'art',        label: 'Art & Culture',emoji: '🎨' },
-  { id: 'comedy',     label: 'Comedy',       emoji: '🎭' },
-  { id: 'wellness',   label: 'Wellness',     emoji: '🧘' },
-  { id: 'networking', label: 'Networking',   emoji: '🤝' },
-  { id: 'shopping',   label: 'Shopping & Fashion', emoji: '🛍️' },
+  { id: 'culture',    label: 'Culture',     img: '/interests/culture.png' },
+  { id: 'food',       label: 'Food & Drink', img: '/interests/food.png' },
+  { id: 'wellness',   label: 'Wellness',    img: '/interests/wellness.png' },
+  { id: 'sports',     label: 'Sports',      img: '/interests/sports.png' },
+  { id: 'nightlife',  label: 'Nightlife',   img: '/interests/nightlife.png' },
+  { id: 'networking', label: 'Networking',  img: '/interests/networking.png' },
+  { id: 'music',      label: 'Music',       img: '/interests/music.png' },
+  { id: 'dates',      label: 'Dates',       img: '/interests/dates.png' },
+  { id: 'crafts',     label: 'Crafts',      img: '/interests/crafts.png' },
 ]
 
 const MONTHS = [
@@ -25,24 +28,18 @@ const currentYear = new Date().getFullYear()
 const YEARS = Array.from({ length: 100 }, (_, i) => currentYear - 13 - i)
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1)
 
-const fieldStyle: React.CSSProperties = {
-  padding: '10px 12px',
+const field: React.CSSProperties = {
+  padding: '10px 14px',
   borderRadius: '12px',
   background: '#EEEEEF',
-  border: 'none',
+  border: '2px solid transparent',
   outline: 'none',
   fontFamily: 'Inter, -apple-system, sans-serif',
   fontSize: '16px',
   color: '#303030',
   width: '100%',
   boxSizing: 'border-box',
-}
-
-const selectStyle: React.CSSProperties = {
-  ...fieldStyle,
-  flex: 1,
-  width: 'auto',
-  cursor: 'pointer',
+  transition: 'border-color 0.18s, background 0.18s, box-shadow 0.18s',
 }
 
 export default function Onboarding() {
@@ -51,14 +48,14 @@ export default function Onboarding() {
 
   const [step, setStep] = useState<Step>('info')
 
-  // Step 1 — info
+  // Step 1
   const [username, setUsername] = useState('')
   const [month, setMonth] = useState('')
   const [day, setDay] = useState('')
   const [year, setYear] = useState('')
   const [gender, setGender] = useState('')
 
-  // Step 2 — interests
+  // Step 2
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -74,8 +71,7 @@ export default function Onboarding() {
   const toggleInterest = (id: string) => {
     setSelected(prev => {
       const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
+      if (next.has(id)) next.delete(id); else next.add(id)
       return next
     })
   }
@@ -106,7 +102,7 @@ export default function Onboarding() {
   return (
     <div style={{
       minHeight: '100vh',
-      background: '#fff',
+      background: 'linear-gradient(167.63deg, #ffffff 9%, #fff4eb 88%)',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
@@ -115,10 +111,19 @@ export default function Onboarding() {
     }}>
 
       {step === 'info' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '40px', alignItems: 'center', width: '100%', maxWidth: '490px' }}>
-          <h1 style={{ fontSize: '48px', fontWeight: 700, color: '#000', textAlign: 'center', margin: 0, lineHeight: 1.1 }}>
-            Lets Get Started
-          </h1>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
+          style={{ display: 'flex', flexDirection: 'column', gap: '32px', alignItems: 'center', width: '100%', maxWidth: '490px' }}
+        >
+          {/* Logo + heading */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
+            <img src={logoIcon} alt="TappedIn" style={{ width: '72px', height: '72px', objectFit: 'contain' }} />
+            <h1 style={{ fontSize: '40px', fontWeight: 700, color: '#000', textAlign: 'center', margin: 0, lineHeight: 1.1, fontFamily: 'Geist, Inter, sans-serif' }}>
+              Let's Get Started
+            </h1>
+          </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '434px', maxWidth: '100%' }}>
             {/* Username */}
@@ -129,7 +134,9 @@ export default function Onboarding() {
                 value={username}
                 onChange={e => setUsername(e.target.value)}
                 placeholder="Create a Username"
-                style={fieldStyle}
+                style={field}
+                onFocus={e => { e.currentTarget.style.borderColor = '#f6ad23'; e.currentTarget.style.background = '#fff'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(246,173,35,0.18)' }}
+                onBlur={e => { e.currentTarget.style.borderColor = 'transparent'; e.currentTarget.style.background = '#EEEEEF'; e.currentTarget.style.boxShadow = 'none' }}
               />
             </div>
 
@@ -137,18 +144,23 @@ export default function Onboarding() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <label style={{ fontSize: '20px', fontWeight: 400, color: '#303030' }}>Date of Birth</label>
               <div style={{ display: 'flex', gap: '10px' }}>
-                <select value={month} onChange={e => setMonth(e.target.value)} style={selectStyle}>
-                  <option value="" disabled>Month</option>
-                  {MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
-                </select>
-                <select value={day} onChange={e => setDay(e.target.value)} style={selectStyle}>
-                  <option value="" disabled>Day</option>
-                  {DAYS.map(d => <option key={d} value={String(d)}>{d}</option>)}
-                </select>
-                <select value={year} onChange={e => setYear(e.target.value)} style={selectStyle}>
-                  <option value="" disabled>Year</option>
-                  {YEARS.map(y => <option key={y} value={String(y)}>{y}</option>)}
-                </select>
+                {[
+                  { value: month, onChange: (v: string) => setMonth(v), placeholder: 'Month', options: MONTHS },
+                  { value: day, onChange: (v: string) => setDay(v), placeholder: 'Day', options: DAYS.map(String) },
+                  { value: year, onChange: (v: string) => setYear(v), placeholder: 'Year', options: YEARS.map(String) },
+                ].map(({ value, onChange, placeholder, options }) => (
+                  <select
+                    key={placeholder}
+                    value={value}
+                    onChange={e => onChange(e.target.value)}
+                    style={{ ...field, flex: 1, width: 'auto', cursor: 'pointer' }}
+                    onFocus={e => { e.currentTarget.style.borderColor = '#f6ad23'; e.currentTarget.style.background = '#fff'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(246,173,35,0.18)' }}
+                    onBlur={e => { e.currentTarget.style.borderColor = 'transparent'; e.currentTarget.style.background = '#EEEEEF'; e.currentTarget.style.boxShadow = 'none' }}
+                  >
+                    <option value="" disabled>{placeholder}</option>
+                    {options.map(o => <option key={o} value={o}>{o}</option>)}
+                  </select>
+                ))}
               </div>
             </div>
 
@@ -157,10 +169,12 @@ export default function Onboarding() {
               <label style={{ fontSize: '20px', fontWeight: 400, color: '#303030' }}>Gender</label>
               <div style={{ display: 'flex', gap: '10px' }}>
                 {(['Male', 'Female', 'Other'] as const).map(option => (
-                  <button
+                  <motion.button
                     key={option}
                     type="button"
                     onClick={() => setGender(option)}
+                    whileHover={{ scale: 1.04 }}
+                    whileTap={{ scale: 0.96 }}
                     style={{
                       flex: 1,
                       padding: '10px 12px',
@@ -172,82 +186,104 @@ export default function Onboarding() {
                       fontFamily: 'Inter, -apple-system, sans-serif',
                       fontSize: '16px',
                       fontWeight: gender === option ? 600 : 400,
-                      transition: 'background 0.15s, color 0.15s',
                     }}
                   >
                     {option}
-                  </button>
+                  </motion.button>
                 ))}
               </div>
             </div>
           </div>
 
-          <button
+          <motion.button
             onClick={() => { if (step1Complete) setStep('interests') }}
             disabled={!step1Complete}
+            whileHover={step1Complete ? { scale: 1.03, boxShadow: '0 8px 24px rgba(0,0,0,0.2)' } : {}}
+            whileTap={step1Complete ? { scale: 0.97 } : {}}
             style={{
               width: '434px',
               maxWidth: '100%',
               height: '58px',
-              borderRadius: '12px',
+              borderRadius: '30px',
               background: step1Complete ? '#000' : '#ccc',
               border: 'none',
               cursor: step1Complete ? 'pointer' : 'not-allowed',
               fontSize: '24px',
               fontWeight: 400,
               color: '#fff',
-              transition: 'background 0.15s',
+              fontFamily: 'Inter, -apple-system, sans-serif',
+              boxShadow: '0 4px 9px rgba(0,0,0,0.25)',
             }}
           >
             Continue
-          </button>
-        </div>
+          </motion.button>
+        </motion.div>
 
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '40px', alignItems: 'center', width: '100%', maxWidth: '490px' }}>
-          <h1 style={{ fontSize: '48px', fontWeight: 700, color: '#000', textAlign: 'center', margin: 0, lineHeight: 1.1 }}>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
+          style={{ display: 'flex', flexDirection: 'column', gap: '32px', alignItems: 'center', width: '100%', maxWidth: '510px' }}
+        >
+          <h1 style={{ fontSize: '40px', fontWeight: 700, color: '#000', textAlign: 'center', margin: 0, lineHeight: 1.1, fontFamily: 'Geist, Inter, sans-serif' }}>
             Select your Interests
           </h1>
 
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(3, 138px)',
+            gridTemplateColumns: 'repeat(3, 151px)',
             gap: '10px',
           }}>
-            {INTERESTS.map(interest => {
+            {INTERESTS.map((interest, i) => {
               const isSelected = selected.has(interest.id)
               return (
-                <button
+                <motion.button
                   key={interest.id}
                   onClick={() => toggleInterest(interest.id)}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.3, delay: i * 0.04 }}
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.96 }}
                   style={{
-                    width: '138px',
-                    height: '138px',
+                    width: '151px',
+                    height: '151px',
                     borderRadius: '16px',
-                    background: isSelected ? '#434343' : '#F5F5F5',
+                    background: '#f8f4f0',
                     border: 'none',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '8px',
-                    transition: 'background 0.15s',
-                    padding: '8px',
+                    gap: '10px',
+                    padding: '12px',
+                    position: 'relative',
+                    overflow: 'hidden',
+                    boxShadow: isSelected
+                      ? 'inset 0px 0px 20px 0px #ff5656'
+                      : 'none',
+                    transition: 'box-shadow 0.2s ease',
                   }}
                 >
-                  <span style={{ fontSize: '38px', lineHeight: 1 }}>{interest.emoji}</span>
+                  <img
+                    src={interest.img}
+                    alt={interest.label}
+                    style={{ width: '74px', height: '74px', objectFit: 'contain' }}
+                    onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none' }}
+                  />
                   <span style={{
-                    fontFamily: 'Inter, -apple-system, sans-serif',
-                    fontSize: '14px',
-                    fontWeight: 700,
-                    color: isSelected ? '#fff' : '#000',
+                    fontFamily: 'Geist, Inter, sans-serif',
+                    fontSize: '20px',
+                    fontWeight: 500,
+                    color: '#000',
                     textAlign: 'center',
                     lineHeight: 1.2,
                   }}>
                     {interest.label}
                   </span>
-                </button>
+                </motion.button>
               )
             })}
           </div>
@@ -258,33 +294,30 @@ export default function Onboarding() {
             </p>
           )}
 
-          <button
+          <motion.button
             onClick={() => void handleFinish()}
             disabled={selected.size === 0 || isSaving}
+            whileHover={selected.size > 0 ? { scale: 1.03, boxShadow: '0 8px 24px rgba(0,0,0,0.22)' } : {}}
+            whileTap={selected.size > 0 ? { scale: 0.97 } : {}}
             style={{
-              width: '434px',
+              width: '473px',
               maxWidth: '100%',
               height: '58px',
-              borderRadius: '12px',
+              borderRadius: '30px',
               background: selected.size > 0 ? '#000' : '#ccc',
               border: 'none',
               cursor: selected.size > 0 ? 'pointer' : 'not-allowed',
               fontSize: '24px',
               fontWeight: 400,
               color: '#fff',
-              transition: 'background 0.15s',
+              fontFamily: 'Inter, -apple-system, sans-serif',
+              boxShadow: '0 4px 9px rgba(0,0,0,0.25)',
             }}
           >
             {isSaving ? 'Saving…' : 'Continue'}
-          </button>
-        </div>
+          </motion.button>
+        </motion.div>
       )}
-
-      <style>{`
-        input::placeholder { color: #898989; }
-        select option[value=""] { color: #898989; }
-        select:focus, input:focus { box-shadow: 0 0 0 2px rgba(0,0,0,0.15); }
-      `}</style>
     </div>
   )
 }

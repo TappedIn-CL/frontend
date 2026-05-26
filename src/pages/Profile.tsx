@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import { Camera, ChevronLeft, ChevronRight, Heart, LogOut, Pencil, Search, UserPlus, Users } from 'lucide-react'
 import EventCard from '../components/EventCard'
 import EventOverlay, { type EventOverlayEvent } from '../components/EventOverlay'
@@ -7,7 +8,7 @@ import { useAuth } from '../context/AuthContext'
 import { useFavorites } from '../context/FavoritesContext'
 import { colors, textStyles } from '../styles/tokens'
 import type { UserProfile, UserProfilePatch } from '../services/userApi'
-import { uploadAvatar, fetchGoingTo, addGoingTo, removeGoingTo } from '../services/userApi'
+import { uploadAvatar, fetchGoingTo } from '../services/userApi'
 import { fetchEventsByIds, type DbEvent } from '../services/eventsApi'
 import {
   fetchFriends, fetchFriendRequests, sendFriendRequest,
@@ -73,17 +74,6 @@ function Profile() {
 
   useEffect(() => { if (user) void refreshGoingTo() }, [user, refreshGoingTo])
 
-  const toggleGoingTo = useCallback(async (eventId: string) => {
-    if (goingToIds.includes(eventId)) {
-      await removeGoingTo(eventId)
-    } else {
-      await addGoingTo(eventId)
-    }
-    await refreshGoingTo()
-  }, [goingToIds, refreshGoingTo])
-
-  const isGoingTo = useCallback((id: string) => goingToIds.includes(id), [goingToIds])
-
   // Friends count
   const [friendsCount, setFriendsCount] = useState(0)
   useEffect(() => {
@@ -103,10 +93,15 @@ function Profile() {
   }
 
   return (
-    <div className="min-h-screen bg-white pb-24">
+    <div className="relative min-h-screen pb-24">
 
       {/* Hero card */}
-      <div className="mx-10 mt-6">
+      <motion.div
+        className="mx-10 mt-6"
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
+      >
         <ProfileHero
           profile={profile}
           username={username}
@@ -119,20 +114,30 @@ function Profile() {
           onAvatarUpload={handleAvatarUpload}
           onSignOut={handleSignOut}
         />
-      </div>
+      </motion.div>
 
       {/* Tab row */}
-      <div className="mx-10 mt-6">
-        <div className="flex items-center gap-3 pb-4 border-b border-stone-200">
+      <motion.div
+        className="mx-10 mt-6"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] as [number, number, number, number], delay: 0.1 }}
+      >
+        <div className="flex items-center gap-3 pb-4 border-b" style={{ borderColor: colors.warmBorder }}>
           <TabPill active={tab === 'favorites'} onClick={() => setTab('favorites')} label="Favorites" />
           <TabPill active={tab === 'calendar'} onClick={() => setTab('calendar')} label="Calendar" />
           <TabPill active={tab === 'friends'} onClick={() => setTab('friends')} label="Friends" />
           <TabPill active={tab === 'settings'} onClick={() => setTab('settings')} label="Settings" />
         </div>
-      </div>
+      </motion.div>
 
       {/* Content */}
-      <div className="mx-10 mt-8">
+      <motion.div
+        className="mx-10 mt-8"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number], delay: 0.18 }}
+      >
         {tab === 'favorites' && (
           <FavoritesGrid
             events={favoriteEvents}
@@ -144,10 +149,7 @@ function Profile() {
         {tab === 'calendar' && (
           <CalendarTab
             goingToEvents={goingToEvents}
-            goingToIds={goingToIds}
             onSelectEvent={setSelectedEvent}
-            onToggleGoingTo={toggleGoingTo}
-            isGoingTo={isGoingTo}
           />
         )}
         {tab === 'friends' && (
@@ -160,7 +162,7 @@ function Profile() {
             onPatch={patchProfile}
           />
         )}
-      </div>
+      </motion.div>
 
       {selectedEvent && (
         <EventOverlay event={selectedEvent} onClose={() => setSelectedEvent(null)} />
@@ -349,14 +351,18 @@ function ProfileHero({
       </div>
 
       {/* Sign out */}
-      <button
+      <motion.button
         type="button"
         onClick={onSignOut}
-        className="absolute top-5 right-5 flex items-center gap-1.5 cursor-pointer rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-50 transition"
+        whileHover={{ scale: 1.04, boxShadow: '0 4px 14px rgba(0,0,0,0.1)' }}
+        whileTap={{ scale: 0.96 }}
+        transition={{ type: 'spring', stiffness: 340, damping: 20 }}
+        className="absolute top-5 right-5 flex items-center gap-1.5 cursor-pointer rounded-full bg-white px-3 py-1.5 text-xs font-medium text-stone-600"
+        style={{ border: `1px solid ${colors.warmBorder}` }}
       >
         <LogOut className="h-3 w-3" />
         Sign out
-      </button>
+      </motion.button>
     </div>
   )
 }
@@ -365,14 +371,20 @@ function ProfileHero({
 
 function TabPill({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
   return (
-    <button
+    <motion.button
       type="button"
       onClick={onClick}
-      className="cursor-pointer rounded-[30px] px-4 py-1.5 text-[13px] text-black transition font-sans"
-      style={active ? { background: colors.tabActivePillBg } : {}}
+      whileHover={{ scale: 1.05 }}
+      whileTap={{ scale: 0.95 }}
+      transition={{ type: 'spring', stiffness: 340, damping: 20 }}
+      className="cursor-pointer rounded-[70px] px-5 py-2 text-[13px] font-semibold font-sans transition-shadow duration-150"
+      style={active
+        ? { background: '#000', color: '#fff', boxShadow: '0 4px 12px rgba(0,0,0,0.18)' }
+        : { color: '#000' }
+      }
     >
       {label}
-    </button>
+    </motion.button>
   )
 }
 
@@ -392,8 +404,8 @@ function FavoritesGrid({
   if (events.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-stone-100">
-          <Heart className="h-6 w-6 text-stone-500" strokeWidth={1.75} />
+        <div className="flex h-14 w-14 items-center justify-center rounded-full" style={{ background: colors.warmFill }}>
+          <Heart className="h-6 w-6" style={{ color: colors.warmBorder }} strokeWidth={1.75} />
         </div>
         <div>
           <p className={textStyles.sectionHeading}>No favorites yet</p>
@@ -479,10 +491,10 @@ function PersonalInfoView({
       </div>
 
       {/* Vertical divider */}
-      <div className="w-px bg-stone-200 self-stretch" />
+      <div className="w-px self-stretch" style={{ background: colors.warmBorder }} />
 
       {/* Field list */}
-      <div className="flex-1 pl-10 flex flex-col divide-y divide-stone-100">
+      <div className="flex-1 pl-10 flex flex-col divide-y divide-[#fff3ec]">
         <LegalNameField
           value={profile.full_name}
           isEditing={editingField === 'legal_name'}
@@ -593,8 +605,8 @@ function BorderedInput({
   placeholder?: string
 }) {
   return (
-    <div className="border border-stone-300 rounded-[10px] px-4 pt-2.5 pb-2.5 w-72">
-      <div className="text-[11px] text-stone-400 font-sans mb-1">{label}</div>
+    <div className="rounded-[10px] px-4 pt-2.5 pb-2.5 w-72" style={{ border: `1px solid ${colors.warmBorder}`, background: colors.warmInputBg }}>
+      <div className="text-[11px] font-sans mb-1" style={{ color: colors.interestPillText }}>{label}</div>
       <input
         type={type}
         value={value}
@@ -709,8 +721,8 @@ function LocationField({ value, isEditing, onEdit, onCancel, onSave }: {
 
   return (
     <InfoRow label="Location" displayValue={value ?? '—'} isEditing={isEditing} onEdit={onEdit} onCancel={onCancel}>
-      <div className="border border-stone-300 rounded-[10px] px-4 pt-2.5 pb-2.5 w-72">
-        <div className="text-[11px] text-stone-400 font-sans mb-1">Neighborhood</div>
+      <div className="rounded-[10px] px-4 pt-2.5 pb-2.5 w-72" style={{ border: `1px solid ${colors.warmBorder}`, background: colors.warmInputBg }}>
+        <div className="text-[11px] font-sans mb-1" style={{ color: colors.interestPillText }}>Neighborhood</div>
         <NeighborhoodCombobox value={draft} onChange={setDraft} options={LA_NEIGHBORHOODS} />
       </div>
       <SaveBtn saving={saving} onClick={async () => { setSaving(true); await onSave(draft); setSaving(false) }} />
@@ -808,16 +820,10 @@ function toDateKey(d: Date) {
 
 function CalendarTab({
   goingToEvents,
-  goingToIds,
   onSelectEvent,
-  onToggleGoingTo,
-  isGoingTo,
 }: {
   goingToEvents: DbEvent[]
-  goingToIds: string[]
   onSelectEvent: (e: EventOverlayEvent) => void
-  onToggleGoingTo: (id: string) => Promise<void>
-  isGoingTo: (id: string) => boolean
 }) {
   const today = new Date()
   const [viewYear, setViewYear] = useState(today.getFullYear())
@@ -866,16 +872,17 @@ function CalendarTab({
           {(viewYear !== today.getFullYear() || viewMonth !== today.getMonth()) && (
             <button
               onClick={() => { setViewYear(today.getFullYear()); setViewMonth(today.getMonth()); setPickerDay(null) }}
-              className="cursor-pointer text-[13px] font-medium text-stone-600 hover:text-black border border-stone-300 hover:border-stone-500 rounded-full px-3 py-1 transition font-sans"
+              className="cursor-pointer text-[13px] font-medium text-stone-600 hover:text-black rounded-full px-3 py-1 transition font-sans"
+            style={{ border: `1px solid ${colors.warmBorder}` }}
             >
               Today
             </button>
           )}
           <div className="flex gap-1">
-            <button onClick={prevMonth} className="cursor-pointer p-2 rounded-full hover:bg-stone-100 transition" aria-label="Previous month">
+            <button onClick={prevMonth} className="cursor-pointer p-2 rounded-full transition" style={{ }} onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)} onMouseLeave={e => (e.currentTarget.style.background = '')} aria-label="Previous month">
               <ChevronLeft className="h-4 w-4 text-stone-600" />
             </button>
-            <button onClick={nextMonth} className="cursor-pointer p-2 rounded-full hover:bg-stone-100 transition" aria-label="Next month">
+            <button onClick={nextMonth} className="cursor-pointer p-2 rounded-full transition" onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)} onMouseLeave={e => (e.currentTarget.style.background = '')} aria-label="Next month">
               <ChevronRight className="h-4 w-4 text-stone-600" />
             </button>
           </div>
@@ -909,7 +916,7 @@ function CalendarTab({
                 }}
                 className={`relative flex items-center justify-center w-9 h-9 rounded-full text-[14px] font-sans transition
                   ${hasEvents ? 'cursor-pointer' : 'cursor-default'}
-                  ${isToday && !hasEvents ? 'ring-2 ring-stone-300' : ''}
+                  ${isToday && !hasEvents ? 'ring-2' : ''}
                   ${hasEvents ? 'text-white font-semibold' : isCurrentMonth ? 'text-black' : 'text-stone-300'}
                 `}
                 style={hasEvents ? { background: colors.calendarEventDot } : isToday ? { background: colors.calendarToday, color: '#000' } : {}}
@@ -930,8 +937,8 @@ function CalendarTab({
 
       {/* Multi-event day picker */}
       {pickerDay && pickerEvents.length > 1 && (
-        <div className="mt-4 rounded-2xl border border-stone-200 overflow-hidden">
-          <div className="px-4 py-2 bg-stone-50 border-b border-stone-200">
+        <div className="mt-4 rounded-2xl overflow-hidden" style={{ border: `1px solid ${colors.warmBorder}` }}>
+          <div className="px-4 py-2 border-b" style={{ background: colors.warmFill, borderColor: colors.warmBorder }}>
             <span className="text-[13px] font-semibold text-stone-600 font-sans">
               {pickerEvents.length} events on {new Date(pickerDay + 'T12:00:00').toLocaleDateString('default', { month: 'short', day: 'numeric' })}
             </span>
@@ -941,7 +948,10 @@ function CalendarTab({
               key={String(ev.id)}
               type="button"
               onClick={() => { onSelectEvent(ev); setPickerDay(null) }}
-              className="cursor-pointer w-full flex items-center justify-between gap-3 px-4 py-3 hover:bg-stone-50 border-b border-stone-100 last:border-b-0 text-left transition"
+              className="cursor-pointer w-full flex items-center justify-between gap-3 px-4 py-3 border-b last:border-b-0 text-left transition"
+              style={{ borderColor: colors.warmFill }}
+              onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)}
+              onMouseLeave={e => (e.currentTarget.style.background = '')}
             >
               <div>
                 <p className="text-[14px] font-semibold text-black font-sans leading-tight">{ev.name}</p>
@@ -956,8 +966,8 @@ function CalendarTab({
       {/* Empty state */}
       {goingToEvents.length === 0 && (
         <div className="flex flex-col items-center gap-3 py-16 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-stone-100">
-            <Users className="h-6 w-6 text-stone-400" strokeWidth={1.75} />
+          <div className="flex h-14 w-14 items-center justify-center rounded-full" style={{ background: colors.warmFill }}>
+            <Users className="h-6 w-6" style={{ color: colors.warmBorder }} strokeWidth={1.75} />
           </div>
           <p className={textStyles.sectionHeading}>No events yet</p>
           <p className="mt-0.5 text-sm text-stone-500 font-sans">Mark events as "Going To" to see them here.</p>
@@ -1048,7 +1058,10 @@ function FriendsTab({
         <button
           type="button"
           onClick={() => setView('friends')}
-          className={`cursor-pointer w-full text-left rounded-xl px-4 py-3 transition ${view === 'friends' ? 'bg-stone-100' : 'hover:bg-stone-50'}`}
+          className="cursor-pointer w-full text-left rounded-xl px-4 py-3 transition"
+          style={{ background: view === 'friends' ? colors.warmFillStrong : '' }}
+          onMouseEnter={e => { if (view !== 'friends') e.currentTarget.style.background = colors.warmFill }}
+          onMouseLeave={e => { if (view !== 'friends') e.currentTarget.style.background = '' }}
         >
           <p className="font-bold text-[15px] text-black font-sans">Friends</p>
           <p className="text-[13px] text-stone-500 font-sans">{friends.length} connections</p>
@@ -1056,7 +1069,10 @@ function FriendsTab({
         <button
           type="button"
           onClick={() => setView('requests')}
-          className={`cursor-pointer w-full text-left rounded-xl px-4 py-3 transition ${view === 'requests' ? 'bg-stone-100' : 'hover:bg-stone-50'}`}
+          className="cursor-pointer w-full text-left rounded-xl px-4 py-3 transition"
+          style={{ background: view === 'requests' ? colors.warmFillStrong : '' }}
+          onMouseEnter={e => { if (view !== 'requests') e.currentTarget.style.background = colors.warmFill }}
+          onMouseLeave={e => { if (view !== 'requests') e.currentTarget.style.background = '' }}
         >
           <p className="font-bold text-[15px] text-black font-sans">Friend Requests</p>
           <p className="text-[13px] text-stone-500 font-sans">{requests.length} pending</p>
@@ -1064,7 +1080,7 @@ function FriendsTab({
       </div>
 
       {/* Vertical divider */}
-      <div className="w-px bg-stone-200 self-stretch" />
+      <div className="w-px self-stretch" style={{ background: colors.warmBorder }} />
 
       {/* Right panel */}
       <div className="flex-1 pl-8">
@@ -1078,7 +1094,8 @@ function FriendsTab({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search users by username…"
-                className="w-full max-w-lg bg-[#d3d3d3] rounded-full pl-10 pr-4 py-3 text-[14px] text-stone-700 font-sans outline-none placeholder:text-[#747474]"
+                className="w-full max-w-lg rounded-full pl-10 pr-4 py-3 text-[14px] text-stone-700 font-sans outline-none"
+                style={{ background: colors.warmFillStrong, color: colors.interestPillText, ['--placeholder-color' as string]: colors.interestPillText }}
               />
             </div>
 
@@ -1118,7 +1135,7 @@ function FriendsTab({
                 {loading && <p className="text-sm text-stone-400 font-sans">Loading…</p>}
                 {!loading && friends.length === 0 && (
                   <div className="flex flex-col items-center gap-3 py-12 text-center">
-                    <Users className="h-10 w-10 text-stone-300" strokeWidth={1.5} />
+                    <Users className="h-10 w-10" style={{ color: colors.warmBorder }} strokeWidth={1.5} />
                     <p className="text-[15px] font-semibold text-stone-500 font-sans">No friends yet</p>
                     <p className="text-sm text-stone-400 font-sans">Search for users above to add them.</p>
                   </div>
@@ -1156,7 +1173,7 @@ function FriendsTab({
             {loading && <p className="text-sm text-stone-400 font-sans">Loading…</p>}
             {!loading && requests.length === 0 && (
               <div className="flex flex-col items-center gap-3 py-12 text-center">
-                <UserPlus className="h-10 w-10 text-stone-300" strokeWidth={1.5} />
+                <UserPlus className="h-10 w-10" style={{ color: colors.warmBorder }} strokeWidth={1.5} />
                 <p className="text-[15px] font-semibold text-stone-500 font-sans">No pending requests</p>
               </div>
             )}
@@ -1171,7 +1188,9 @@ function FriendsTab({
                     type="button"
                     onClick={() => void handleDecline(r.id)}
                     disabled={actionLoading === r.id}
-                    className="cursor-pointer text-[14px] text-stone-600 font-sans px-4 py-2 rounded-full hover:bg-stone-100 transition disabled:opacity-50"
+                    className="cursor-pointer text-[14px] text-stone-600 font-sans px-4 py-2 rounded-full transition disabled:opacity-50"
+                    onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)}
+                    onMouseLeave={e => (e.currentTarget.style.background = '')}
                   >
                     Ignore
                   </button>
@@ -1234,10 +1253,11 @@ function NeighborhoodCombobox({ value, onChange, options }: {
         className="w-full text-[15px] text-black font-sans bg-transparent border-none outline-none"
       />
       {open && filtered.length > 0 && (
-        <ul ref={listRef} className="absolute left-0 top-full z-50 mt-1 max-h-44 w-64 overflow-auto rounded-xl border border-stone-200 bg-white shadow-lg">
+        <ul ref={listRef} className="absolute left-0 top-full z-50 mt-1 max-h-44 w-64 overflow-auto rounded-xl bg-white shadow-lg" style={{ border: `1px solid ${colors.warmBorder}` }}>
           {filtered.map((opt, i) => (
             <li key={opt} onMouseDown={() => pick(opt)}
-              className={`cursor-pointer px-3 py-2 text-sm font-sans ${i === highlight ? 'bg-stone-100' : ''}`}>
+              className="cursor-pointer px-3 py-2 text-sm font-sans"
+              style={i === highlight ? { background: colors.warmFill } : {}}>
               {opt}
             </li>
           ))}

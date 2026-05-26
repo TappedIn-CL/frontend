@@ -23,8 +23,6 @@ export type LocationContextValue = {
 
 const LocationContext = createContext<LocationContextValue | null>(null)
 
-const DEFAULT_COORDINATES: Coordinates = { lat: 34.0522, lng: -118.2437 } // Los Angeles
-
 export function LocationProvider({ children }: { children: ReactNode }) {
   const [coordinates, setCoordinates] = useState<Coordinates | null>(null)
   const [isLoading, setIsLoading] = useState(false)

@@ -63,6 +63,34 @@ type ChatTurn = {
 
 type TransitionPhase = 'idle' | 'docking' | 'chat' | 'map'
 
+// Parses an event's date (MM/DD/YYYY) + time range (e.g. "6:00-9:00 PM",
+// "10:00 AM-12:30 PM") and returns true if `now` falls inside the window.
+function isCurrentlyInProgress(event: SearchEvent, now: Date = new Date()): boolean {
+  const dateParts = event.date.split('/').map(Number)
+  if (dateParts.length !== 3 || dateParts.some(Number.isNaN)) return false
+  const [month, day, year] = dateParts
+
+  const match = event.time.match(/^\s*(\d{1,2}):(\d{2})\s*(AM|PM)?\s*-\s*(\d{1,2}):(\d{2})\s*(AM|PM)\s*$/i)
+  if (!match) return false
+  const [, sh, sm, sMer, eh, em, eMer] = match
+
+  const toMinutes = (hStr: string, mStr: string, mer: string): number => {
+    let h = Number(hStr)
+    const m = Number(mStr)
+    const isPM = mer.toUpperCase() === 'PM'
+    if (h === 12) h = isPM ? 12 : 0
+    else if (isPM) h += 12
+    return h * 60 + m
+  }
+
+  const endMin = toMinutes(eh, em, eMer)
+  const startMin = toMinutes(sh, sm, sMer || eMer)
+  const base = new Date(year, month - 1, day, 0, 0, 0, 0)
+  const start = new Date(base.getTime() + startMin * 60_000)
+  const end = new Date(base.getTime() + endMin * 60_000)
+  return now >= start && now <= end
+}
+
 // ─── mock data ────────────────────────────────────────────────────────────────
 
 const searchEvents: SearchEvent[] = [
@@ -184,21 +212,25 @@ function SearchBarShell({
   placeholder,
   submitLabel,
   onFilterClick,
+  onHappeningNowClick,
+  happeningNowActive = false,
 }: {
   value: string
   onChange: (v: string) => void
   placeholder: string
   submitLabel: string
   onFilterClick?: () => void
+  onHappeningNowClick?: () => void
+  happeningNowActive?: boolean
 }) {
   return (
     <div>
-      <div className="flex items-center gap-3 rounded-[1.9rem] border border-white/70 bg-[linear-gradient(180deg,rgba(214,212,219,0.96),rgba(203,201,208,0.92))] px-5 py-4 text-left shadow-[0_18px_40px_rgba(29,25,34,0.12),inset_0_1px_0_rgba(255,255,255,0.45)] backdrop-blur-md transition-all duration-200 ease-out hover:shadow-[0_20px_44px_rgba(29,25,34,0.14),inset_0_1px_0_rgba(255,255,255,0.5)] focus-within:shadow-[0_20px_44px_rgba(29,25,34,0.14),inset_0_1px_0_rgba(255,255,255,0.5)]">
+      <div className="flex items-center gap-3 rounded-[1.9rem] border border-white/70 bg-[linear-gradient(180deg,rgba(214,212,219,0.96),rgba(203,201,208,0.92))] pl-5 pr-2 py-2 text-left shadow-[0_18px_40px_rgba(29,25,34,0.12),inset_0_1px_0_rgba(255,255,255,0.45)] backdrop-blur-md transition-all duration-200 ease-out hover:shadow-[0_20px_44px_rgba(29,25,34,0.14),inset_0_1px_0_rgba(255,255,255,0.5)] focus-within:shadow-[0_20px_44px_rgba(29,25,34,0.14),inset_0_1px_0_rgba(255,255,255,0.5)]">
         <button
           type="button"
           aria-label="Open filters"
           onClick={onFilterClick}
-          className="flex-none text-stone-700 transition hover:text-stone-900"
+          className="flex-none rounded-full p-2 text-stone-700 transition hover:bg-white/40 hover:text-stone-900"
         >
           <SlidersHorizontal className="h-[18px] w-[18px]" />
         </button>
@@ -207,14 +239,22 @@ function SearchBarShell({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
+          aria-label={submitLabel}
           className="w-full border-0 bg-transparent text-[15px] font-normal text-stone-800 outline-none placeholder:text-stone-600"
         />
         <button
-          type="submit"
-          aria-label={submitLabel}
-          className="flex-none text-stone-700 transition hover:text-stone-900"
+          type="button"
+          aria-label="Show events happening now"
+          aria-pressed={happeningNowActive}
+          onClick={onHappeningNowClick}
+          className={`flex flex-none items-center gap-2 rounded-full px-4 py-2.5 text-[14px] font-medium shadow-[0_6px_14px_rgba(0,0,0,0.08)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-[0_10px_20px_rgba(0,0,0,0.12)] ${
+            happeningNowActive
+              ? 'bg-stone-900 text-white hover:bg-zinc-800'
+              : 'bg-white text-stone-900 hover:bg-white'
+          }`}
         >
-          <Search className="h-[18px] w-[18px]" />
+          <Search className="h-4 w-4" strokeWidth={2.25} />
+          <span className="whitespace-nowrap">Happening Now</span>
         </button>
       </div>
     </div>
@@ -257,6 +297,7 @@ function Landing() {
   const [selectedEvent, setSelectedEvent] = useState<SearchEvent | null>(null)
   const [transitionPhase, setTransitionPhase] = useState<TransitionPhase>('idle')
   const [filterOpen, setFilterOpen] = useState(false)
+  const [happeningNowActive, setHappeningNowActive] = useState(false)
   const [filters, setFilters] = useState<FilterState>({
     category: 'All',
     priceMin: 0,
@@ -316,6 +357,7 @@ function Landing() {
     setQuery('')
     setChatTurns([])
     setTransitionPhase('idle')
+    setHappeningNowActive(false)
   }, [location.state])
 
   const getFilteredEvents = (searchQuery: string) => {
@@ -359,6 +401,7 @@ function Landing() {
 
     transitionTimeouts.current.forEach((id) => window.clearTimeout(id))
     transitionTimeouts.current = []
+    setHappeningNowActive(false)
 
     const turnId = Date.now()
     const isFirstTurn = chatTurns.length === 0
@@ -404,6 +447,34 @@ function Landing() {
   }
 
   const handleSearchSubmit = () => submitPrompt(query, 'search')
+
+  const handleHappeningNowClick = () => {
+    transitionTimeouts.current.forEach((id) => window.clearTimeout(id))
+    transitionTimeouts.current = []
+
+    const turnId = Date.now()
+    const isFirstTurn = chatTurns.length === 0
+    const results = searchEvents.filter((event) => isCurrentlyInProgress(event))
+
+    setHappeningNowActive(true)
+    setChatTurns((prev) => [
+      ...prev,
+      { id: turnId, query: 'Events happening now', results, isLoading: false },
+    ])
+
+    if (isFirstTurn) {
+      setTransitionPhase('docking')
+      transitionTimeouts.current = [
+        window.setTimeout(() => setTransitionPhase('chat'), 260),
+        window.setTimeout(() => setTransitionPhase('map'), 1160),
+      ]
+    } else {
+      setTransitionPhase('map')
+    }
+
+    setQuery('')
+    setSelectedChips([])
+  }
   const toggleLiked = (id: string) => toggleFavorite(id)
   const openOverlay = (event: SearchEvent) => setSelectedEvent(event)
   const closeOverlay = () => setSelectedEvent(null)
@@ -638,6 +709,8 @@ function Landing() {
                 placeholder="I want something relaxing for next weekend..."
                 submitLabel="Search events"
                 onFilterClick={() => setFilterOpen(true)}
+                onHappeningNowClick={handleHappeningNowClick}
+                happeningNowActive={happeningNowActive}
               />
             </form>
 
@@ -684,6 +757,8 @@ function Landing() {
             placeholder="Refine the search, map area, or mood..."
             submitLabel="Send message"
             onFilterClick={() => setFilterOpen(true)}
+            onHappeningNowClick={handleHappeningNowClick}
+            happeningNowActive={happeningNowActive}
           />
         </form>
       )}

@@ -7,10 +7,17 @@ export const colors = {
   textSecondary: '#374151',
   textMuted: '#4b5563',
   surfaceBg: '#FFFFFF',
-  profileHeroBg: '#e9e9e9',
-  tabActivePillBg: '#aaaaaa',
-  interestPillBg: '#efefef',
-  interestPillText: '#747474',
+  // warm fills — replaces all grey/stone fills on profile
+  profileHeroBg: '#ffeede',
+  tabActivePillBg: '#f6c89a',
+  interestPillBg: '#fff3ec',
+  interestPillText: '#9b6535',
+  warmFill: '#fff3ec',        // lightest warm bg (replaces stone-50 / stone-100)
+  warmFillStrong: '#ffe8d4',  // slightly deeper (replaces stone-200)
+  warmBorder: '#f6c89a',      // replaces stone-200 / stone-300 borders
+  warmInputBg: '#fff8f4',     // input field background
+  calendarEventDot: '#f6ad23',
+  calendarToday: '#ffeede',
 } as const;
 
 export const textStyles = {

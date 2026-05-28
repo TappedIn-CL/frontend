@@ -1,16 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Camera, Heart, LogOut, Pencil } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { Camera, ChevronLeft, ChevronRight, Heart, LogOut, Pencil, Search, UserPlus, Users } from 'lucide-react'
 import EventCard from '../components/EventCard'
 import EventOverlay, { type EventOverlayEvent } from '../components/EventOverlay'
 import { useAuth } from '../context/AuthContext'
 import { useFavorites } from '../context/FavoritesContext'
 import { colors, textStyles } from '../styles/tokens'
 import type { UserProfile, UserProfilePatch } from '../services/userApi'
-import { uploadAvatar } from '../services/userApi'
+import { uploadAvatar, fetchGoingTo } from '../services/userApi'
 import { fetchEventsByIds, type DbEvent } from '../services/eventsApi'
+import {
+  fetchFriends, fetchFriendRequests, sendFriendRequest,
+  acceptFriendRequest, declineFriendRequest, removeFriend, searchUsers,
+  type FriendUser,
+} from '../services/friendsApi'
 
-type MainTab = 'favorites' | 'settings'
+type MainTab = 'favorites' | 'calendar' | 'friends' | 'settings'
 
 const INTEREST_OPTIONS = [
   'Music', 'Nightlife', 'Sports', 'Food & Drink',
@@ -44,25 +50,36 @@ function Profile() {
 
   const username = profile?.username ?? user?.email?.split('@')[0] ?? 'Username'
 
-  // fetch the event objects for the user's favorited event IDs whenever they change
+  // Favorite events
   const [favoriteEvents, setFavoriteEvents] = useState<DbEvent[]>([])
   useEffect(() => {
-    const favoriteIds = [...favorites]
-    if (favoriteIds.length === 0) {
-      setFavoriteEvents([])
-      return
-    }
-
+    const ids = [...favorites]
+    if (ids.length === 0) { setFavoriteEvents([]); return }
     let cancelled = false
-    void fetchEventsByIds(favoriteIds).then((events) => {
-      if (cancelled) return
-      setFavoriteEvents(events)
-    })
-
-    return () => {
-      cancelled = true
-    }
+    void fetchEventsByIds(ids).then((events) => { if (!cancelled) setFavoriteEvents(events) })
+    return () => { cancelled = true }
   }, [favorites])
+
+  // Going-to events
+  const [goingToIds, setGoingToIds] = useState<string[]>([])
+  const [goingToEvents, setGoingToEvents] = useState<DbEvent[]>([])
+
+  const refreshGoingTo = useCallback(async () => {
+    const ids = await fetchGoingTo()
+    setGoingToIds(ids)
+    if (ids.length === 0) { setGoingToEvents([]); return }
+    const events = await fetchEventsByIds(ids)
+    setGoingToEvents(events)
+  }, [])
+
+  useEffect(() => { if (user) void refreshGoingTo() }, [user, refreshGoingTo])
+
+  // Friends count
+  const [friendsCount, setFriendsCount] = useState(0)
+  useEffect(() => {
+    if (!user) return
+    void fetchFriends().then((f) => setFriendsCount(f.length))
+  }, [user])
 
   const handleSignOut = async () => {
     await signOut()
@@ -76,45 +93,76 @@ function Profile() {
   }
 
   return (
-    <div className="min-h-screen bg-white pb-24">
+    <div className="relative min-h-screen pb-24">
 
       {/* Hero card */}
-      <div className="mx-10 mt-6">
+      <motion.div
+        className="mx-10 mt-6"
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
+      >
         <ProfileHero
           profile={profile}
           username={username}
           favoritesCount={favorites.size}
+          upcomingCount={goingToIds.length}
+          friendsCount={friendsCount}
+          activeTab={tab}
+          onStatClick={setTab}
           onSaveUsername={(v) => patchProfile({ username: v })}
           onAvatarUpload={handleAvatarUpload}
           onSignOut={handleSignOut}
         />
-      </div>
+      </motion.div>
 
       {/* Tab row */}
-      <div className="mx-10 mt-6">
-        <div className="flex items-center gap-3 pb-4 border-b border-stone-200">
-          <TabPill active={tab === 'favorites'} onClick={() => setTab('favorites')} label="Favorited Events" />
+      <motion.div
+        className="mx-10 mt-6"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] as [number, number, number, number], delay: 0.1 }}
+      >
+        <div className="flex items-center gap-3 pb-4 border-b" style={{ borderColor: colors.warmBorder }}>
+          <TabPill active={tab === 'favorites'} onClick={() => setTab('favorites')} label="Favorites" />
+          <TabPill active={tab === 'calendar'} onClick={() => setTab('calendar')} label="Calendar" />
+          <TabPill active={tab === 'friends'} onClick={() => setTab('friends')} label="Friends" />
           <TabPill active={tab === 'settings'} onClick={() => setTab('settings')} label="Settings" />
         </div>
-      </div>
+      </motion.div>
 
       {/* Content */}
-      <div className="mx-10 mt-8">
-        {tab === 'favorites' ? (
+      <motion.div
+        className="mx-10 mt-8"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number], delay: 0.18 }}
+      >
+        {tab === 'favorites' && (
           <FavoritesGrid
             events={favoriteEvents}
             isFavorite={isFavorite}
             onToggle={toggle}
             onSelect={setSelectedEvent}
           />
-        ) : (
+        )}
+        {tab === 'calendar' && (
+          <CalendarTab
+            goingToEvents={goingToEvents}
+            onSelectEvent={setSelectedEvent}
+          />
+        )}
+        {tab === 'friends' && (
+          <FriendsTab currentUserId={user?.id ?? ''} onNavigateToCalendar={(id) => navigate(`/friend/${id}/calendar`)} />
+        )}
+        {tab === 'settings' && (
           <PersonalInfoView
             profile={profile}
             isLoading={isProfileLoading}
             onPatch={patchProfile}
           />
         )}
-      </div>
+      </motion.div>
 
       {selectedEvent && (
         <EventOverlay event={selectedEvent} onClose={() => setSelectedEvent(null)} />
@@ -129,6 +177,10 @@ function ProfileHero({
   profile,
   username,
   favoritesCount,
+  upcomingCount,
+  friendsCount,
+  activeTab,
+  onStatClick,
   onSaveUsername,
   onAvatarUpload,
   onSignOut,
@@ -136,6 +188,10 @@ function ProfileHero({
   profile: UserProfile | null
   username: string
   favoritesCount: number
+  upcomingCount: number
+  friendsCount: number
+  activeTab: MainTab
+  onStatClick: (tab: MainTab) => void
   onSaveUsername: (v: string) => Promise<void>
   onAvatarUpload: (file: File) => Promise<void>
   onSignOut: () => void
@@ -272,22 +328,41 @@ function ProfileHero({
             </div>
           )}
 
-          <div className="flex items-center gap-10 text-[15px] text-black font-sans">
-            <span>{favoritesCount} favorites</span>
-            <span>0 attended</span>
+          <div className="flex items-center gap-6 mt-1">
+            {(
+              [
+                { label: 'Upcoming', count: upcomingCount, tab: 'calendar' as MainTab },
+                { label: 'Friends', count: friendsCount, tab: 'friends' as MainTab },
+                { label: 'Favorites', count: favoritesCount, tab: 'favorites' as MainTab },
+              ] as const
+            ).map(({ label, count, tab }) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => onStatClick(tab)}
+                className={`flex flex-col items-center cursor-pointer rounded-xl px-4 py-2 transition ${activeTab === tab ? 'bg-black/10' : 'hover:bg-black/5'}`}
+              >
+                <span className="font-bold text-[20px] leading-tight text-black font-sans">{count}</span>
+                <span className="text-[13px] text-stone-600 font-sans">{label}</span>
+              </button>
+            ))}
           </div>
         </div>
       </div>
 
       {/* Sign out */}
-      <button
+      <motion.button
         type="button"
         onClick={onSignOut}
-        className="absolute top-5 right-5 flex items-center gap-1.5 cursor-pointer rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-50 transition"
+        whileHover={{ scale: 1.04, boxShadow: '0 4px 14px rgba(0,0,0,0.1)' }}
+        whileTap={{ scale: 0.96 }}
+        transition={{ type: 'spring', stiffness: 340, damping: 20 }}
+        className="absolute top-5 right-5 flex items-center gap-1.5 cursor-pointer rounded-full bg-white px-3 py-1.5 text-xs font-medium text-stone-600"
+        style={{ border: `1px solid ${colors.warmBorder}` }}
       >
         <LogOut className="h-3 w-3" />
         Sign out
-      </button>
+      </motion.button>
     </div>
   )
 }
@@ -296,14 +371,20 @@ function ProfileHero({
 
 function TabPill({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
   return (
-    <button
+    <motion.button
       type="button"
       onClick={onClick}
-      className="cursor-pointer rounded-[30px] px-4 py-1.5 text-[13px] text-black transition font-sans"
-      style={active ? { background: colors.tabActivePillBg } : {}}
+      whileHover={{ scale: 1.05 }}
+      whileTap={{ scale: 0.95 }}
+      transition={{ type: 'spring', stiffness: 340, damping: 20 }}
+      className="cursor-pointer rounded-[70px] px-5 py-2 text-[13px] font-semibold font-sans transition-shadow duration-150"
+      style={active
+        ? { background: '#000', color: '#fff', boxShadow: '0 4px 12px rgba(0,0,0,0.18)' }
+        : { color: '#000' }
+      }
     >
       {label}
-    </button>
+    </motion.button>
   )
 }
 
@@ -323,8 +404,8 @@ function FavoritesGrid({
   if (events.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-stone-100">
-          <Heart className="h-6 w-6 text-stone-500" strokeWidth={1.75} />
+        <div className="flex h-14 w-14 items-center justify-center rounded-full" style={{ background: colors.warmFill }}>
+          <Heart className="h-6 w-6" style={{ color: colors.warmBorder }} strokeWidth={1.75} />
         </div>
         <div>
           <p className={textStyles.sectionHeading}>No favorites yet</p>
@@ -410,10 +491,10 @@ function PersonalInfoView({
       </div>
 
       {/* Vertical divider */}
-      <div className="w-px bg-stone-200 self-stretch" />
+      <div className="w-px self-stretch" style={{ background: colors.warmBorder }} />
 
       {/* Field list */}
-      <div className="flex-1 pl-10 flex flex-col divide-y divide-stone-100">
+      <div className="flex-1 pl-10 flex flex-col divide-y divide-[#fff3ec]">
         <LegalNameField
           value={profile.full_name}
           isEditing={editingField === 'legal_name'}
@@ -524,8 +605,8 @@ function BorderedInput({
   placeholder?: string
 }) {
   return (
-    <div className="border border-stone-300 rounded-[10px] px-4 pt-2.5 pb-2.5 w-72">
-      <div className="text-[11px] text-stone-400 font-sans mb-1">{label}</div>
+    <div className="rounded-[10px] px-4 pt-2.5 pb-2.5 w-72" style={{ border: `1px solid ${colors.warmBorder}`, background: colors.warmInputBg }}>
+      <div className="text-[11px] font-sans mb-1" style={{ color: colors.interestPillText }}>{label}</div>
       <input
         type={type}
         value={value}
@@ -640,8 +721,8 @@ function LocationField({ value, isEditing, onEdit, onCancel, onSave }: {
 
   return (
     <InfoRow label="Location" displayValue={value ?? '—'} isEditing={isEditing} onEdit={onEdit} onCancel={onCancel}>
-      <div className="border border-stone-300 rounded-[10px] px-4 pt-2.5 pb-2.5 w-72">
-        <div className="text-[11px] text-stone-400 font-sans mb-1">Neighborhood</div>
+      <div className="rounded-[10px] px-4 pt-2.5 pb-2.5 w-72" style={{ border: `1px solid ${colors.warmBorder}`, background: colors.warmInputBg }}>
+        <div className="text-[11px] font-sans mb-1" style={{ color: colors.interestPillText }}>Neighborhood</div>
         <NeighborhoodCombobox value={draft} onChange={setDraft} options={LA_NEIGHBORHOODS} />
       </div>
       <SaveBtn saving={saving} onClick={async () => { setSaving(true); await onSave(draft); setSaving(false) }} />
@@ -710,6 +791,427 @@ function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
   )
 }
 
+// ─── Calendar tab ─────────────────────────────────────────────────────────────
+
+const DOW_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+function buildCalendarDays(year: number, month: number): { date: Date; isCurrentMonth: boolean }[] {
+  const first = new Date(year, month, 1)
+  // Monday-anchored: getDay() returns 0=Sun; shift so Mon=0
+  const startOffset = (first.getDay() + 6) % 7
+  const days: { date: Date; isCurrentMonth: boolean }[] = []
+  for (let i = startOffset - 1; i >= 0; i--) {
+    days.push({ date: new Date(year, month, -i), isCurrentMonth: false })
+  }
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  for (let d = 1; d <= daysInMonth; d++) {
+    days.push({ date: new Date(year, month, d), isCurrentMonth: true })
+  }
+  const trailing = 42 - days.length
+  for (let d = 1; d <= trailing; d++) {
+    days.push({ date: new Date(year, month + 1, d), isCurrentMonth: false })
+  }
+  return days
+}
+
+function toDateKey(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function CalendarTab({
+  goingToEvents,
+  onSelectEvent,
+}: {
+  goingToEvents: DbEvent[]
+  onSelectEvent: (e: EventOverlayEvent) => void
+}) {
+  const today = new Date()
+  const [viewYear, setViewYear] = useState(today.getFullYear())
+  const [viewMonth, setViewMonth] = useState(today.getMonth())
+  const [pickerDay, setPickerDay] = useState<string | null>(null)
+
+  const prevMonth = () => {
+    if (viewMonth === 0) { setViewYear(y => y - 1); setViewMonth(11) }
+    else setViewMonth(m => m - 1)
+    setPickerDay(null)
+  }
+  const nextMonth = () => {
+    if (viewMonth === 11) { setViewYear(y => y + 1); setViewMonth(0) }
+    else setViewMonth(m => m + 1)
+    setPickerDay(null)
+  }
+
+  const eventsByDate = useMemo(() => {
+    const map: Record<string, DbEvent[]> = {}
+    for (const ev of goingToEvents) {
+      if (!ev.date) continue
+      // ev.date is MM/DD/YYYY from formatDate
+      const [mm, dd, yyyy] = ev.date.split('/')
+      if (!mm || !dd || !yyyy) continue
+      const key = `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`
+      if (!map[key]) map[key] = []
+      map[key].push(ev)
+    }
+    return map
+  }, [goingToEvents])
+
+  const days = useMemo(() => buildCalendarDays(viewYear, viewMonth), [viewYear, viewMonth])
+  const todayKey = toDateKey(today)
+
+  const monthLabel = new Date(viewYear, viewMonth, 1).toLocaleString('default', { month: 'long', year: 'numeric' })
+
+  const pickerEvents = pickerDay ? (eventsByDate[pickerDay] ?? []) : []
+
+  return (
+    <div className="flex flex-col items-center">
+    <div className="w-full max-w-lg">
+      {/* Month nav */}
+      <div className="flex items-center justify-between mb-5">
+        <span className="font-bold text-[18px] text-black font-sans">{monthLabel}</span>
+        <div className="flex items-center gap-2">
+          {(viewYear !== today.getFullYear() || viewMonth !== today.getMonth()) && (
+            <button
+              onClick={() => { setViewYear(today.getFullYear()); setViewMonth(today.getMonth()); setPickerDay(null) }}
+              className="cursor-pointer text-[13px] font-medium text-stone-600 hover:text-black rounded-full px-3 py-1 transition font-sans"
+            style={{ border: `1px solid ${colors.warmBorder}` }}
+            >
+              Today
+            </button>
+          )}
+          <div className="flex gap-1">
+            <button onClick={prevMonth} className="cursor-pointer p-2 rounded-full transition" style={{ }} onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)} onMouseLeave={e => (e.currentTarget.style.background = '')} aria-label="Previous month">
+              <ChevronLeft className="h-4 w-4 text-stone-600" />
+            </button>
+            <button onClick={nextMonth} className="cursor-pointer p-2 rounded-full transition" onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)} onMouseLeave={e => (e.currentTarget.style.background = '')} aria-label="Next month">
+              <ChevronRight className="h-4 w-4 text-stone-600" />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Day-of-week headers */}
+      <div className="grid grid-cols-7 mb-1">
+        {DOW_LABELS.map(d => (
+          <div key={d} className="text-center text-[12px] font-semibold text-stone-400 font-sans py-1">{d}</div>
+        ))}
+      </div>
+
+      {/* Day grid */}
+      <div className="grid grid-cols-7">
+        {days.map(({ date, isCurrentMonth }, i) => {
+          const key = toDateKey(date)
+          const events = eventsByDate[key] ?? []
+          const hasEvents = events.length > 0
+          const isToday = key === todayKey
+          const isPicker = key === pickerDay
+
+          return (
+            <div key={i} className="flex flex-col items-center py-1">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!hasEvents) return
+                  if (events.length === 1) { onSelectEvent(events[0]); setPickerDay(null) }
+                  else setPickerDay(isPicker ? null : key)
+                }}
+                className={`relative flex items-center justify-center w-9 h-9 rounded-full text-[14px] font-sans transition
+                  ${hasEvents ? 'cursor-pointer' : 'cursor-default'}
+                  ${isToday && !hasEvents ? 'ring-2' : ''}
+                  ${hasEvents ? 'text-white font-semibold' : isCurrentMonth ? 'text-black' : 'text-stone-300'}
+                `}
+                style={hasEvents ? { background: colors.calendarEventDot } : isToday ? { background: colors.calendarToday, color: '#000' } : {}}
+                aria-label={hasEvents ? `${events.length} event${events.length > 1 ? 's' : ''} on ${key}` : undefined}
+                disabled={!hasEvents}
+              >
+                {date.getDate()}
+                {hasEvents && events.length > 1 && (
+                  <span className="absolute -top-1 -right-1 flex items-center justify-center w-4 h-4 rounded-full bg-black text-white text-[9px] font-bold">
+                    {events.length}
+                  </span>
+                )}
+              </button>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Multi-event day picker */}
+      {pickerDay && pickerEvents.length > 1 && (
+        <div className="mt-4 rounded-2xl overflow-hidden" style={{ border: `1px solid ${colors.warmBorder}` }}>
+          <div className="px-4 py-2 border-b" style={{ background: colors.warmFill, borderColor: colors.warmBorder }}>
+            <span className="text-[13px] font-semibold text-stone-600 font-sans">
+              {pickerEvents.length} events on {new Date(pickerDay + 'T12:00:00').toLocaleDateString('default', { month: 'short', day: 'numeric' })}
+            </span>
+          </div>
+          {pickerEvents.map((ev) => (
+            <button
+              key={String(ev.id)}
+              type="button"
+              onClick={() => { onSelectEvent(ev); setPickerDay(null) }}
+              className="cursor-pointer w-full flex items-center justify-between gap-3 px-4 py-3 border-b last:border-b-0 text-left transition"
+              style={{ borderColor: colors.warmFill }}
+              onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)}
+              onMouseLeave={e => (e.currentTarget.style.background = '')}
+            >
+              <div>
+                <p className="text-[14px] font-semibold text-black font-sans leading-tight">{ev.name}</p>
+                <p className="text-[12px] text-stone-500 font-sans">{ev.time} · {ev.locationName}</p>
+              </div>
+              <span className="text-[12px] text-stone-400 font-sans shrink-0">{ev.priceLabel}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Empty state */}
+      {goingToEvents.length === 0 && (
+        <div className="flex flex-col items-center gap-3 py-16 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full" style={{ background: colors.warmFill }}>
+            <Users className="h-6 w-6" style={{ color: colors.warmBorder }} strokeWidth={1.75} />
+          </div>
+          <p className={textStyles.sectionHeading}>No events yet</p>
+          <p className="mt-0.5 text-sm text-stone-500 font-sans">Mark events as "Going To" to see them here.</p>
+        </div>
+      )}
+    </div>
+    </div>
+  )
+}
+
+// ─── Friends tab ──────────────────────────────────────────────────────────────
+
+type FriendsView = 'friends' | 'requests'
+
+function FriendsTab({
+  currentUserId,
+  onNavigateToCalendar,
+}: {
+  currentUserId: string
+  onNavigateToCalendar: (userId: string) => void
+}) {
+  const [view, setView] = useState<FriendsView>('friends')
+  const [friends, setFriends] = useState<FriendUser[]>([])
+  const [requests, setRequests] = useState<FriendUser[]>([])
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchResults, setSearchResults] = useState<FriendUser[]>([])
+  const [searching, setSearching] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [actionLoading, setActionLoading] = useState<string | null>(null)
+
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    const [f, r] = await Promise.all([fetchFriends(), fetchFriendRequests()])
+    setFriends(f)
+    setRequests(r)
+    setLoading(false)
+  }, [])
+
+  useEffect(() => { void refresh() }, [refresh])
+
+  useEffect(() => {
+    if (!searchQuery.trim()) { setSearchResults([]); return }
+    const timer = setTimeout(async () => {
+      setSearching(true)
+      const results = await searchUsers(searchQuery.trim())
+      setSearchResults(results.filter(u => u.id !== currentUserId))
+      setSearching(false)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchQuery, currentUserId])
+
+  const handleSendRequest = async (userId: string) => {
+    setActionLoading(userId)
+    try { await sendFriendRequest(userId) } catch { /* already sent */ }
+    setActionLoading(null)
+  }
+
+  const handleAccept = async (requesterId: string) => {
+    setActionLoading(requesterId)
+    await acceptFriendRequest(requesterId)
+    await refresh()
+    setActionLoading(null)
+  }
+
+  const handleDecline = async (requesterId: string) => {
+    setActionLoading(requesterId)
+    await declineFriendRequest(requesterId)
+    await refresh()
+    setActionLoading(null)
+  }
+
+  const handleRemove = async (friendId: string) => {
+    setActionLoading(friendId)
+    await removeFriend(friendId)
+    await refresh()
+    setActionLoading(null)
+  }
+
+  const avatarFor = (u: FriendUser) =>
+    u.avatar_url ?? `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(u.username ?? u.id)}`
+
+  const showingSearch = view === 'friends' && searchQuery.trim().length > 0
+
+  return (
+    <div className="flex gap-0">
+      {/* Left sidebar */}
+      <div className="w-52 shrink-0 pr-6 pt-1 flex flex-col gap-1">
+        <button
+          type="button"
+          onClick={() => setView('friends')}
+          className="cursor-pointer w-full text-left rounded-xl px-4 py-3 transition"
+          style={{ background: view === 'friends' ? colors.warmFillStrong : '' }}
+          onMouseEnter={e => { if (view !== 'friends') e.currentTarget.style.background = colors.warmFill }}
+          onMouseLeave={e => { if (view !== 'friends') e.currentTarget.style.background = '' }}
+        >
+          <p className="font-bold text-[15px] text-black font-sans">Friends</p>
+          <p className="text-[13px] text-stone-500 font-sans">{friends.length} connections</p>
+        </button>
+        <button
+          type="button"
+          onClick={() => setView('requests')}
+          className="cursor-pointer w-full text-left rounded-xl px-4 py-3 transition"
+          style={{ background: view === 'requests' ? colors.warmFillStrong : '' }}
+          onMouseEnter={e => { if (view !== 'requests') e.currentTarget.style.background = colors.warmFill }}
+          onMouseLeave={e => { if (view !== 'requests') e.currentTarget.style.background = '' }}
+        >
+          <p className="font-bold text-[15px] text-black font-sans">Friend Requests</p>
+          <p className="text-[13px] text-stone-500 font-sans">{requests.length} pending</p>
+        </button>
+      </div>
+
+      {/* Vertical divider */}
+      <div className="w-px self-stretch" style={{ background: colors.warmBorder }} />
+
+      {/* Right panel */}
+      <div className="flex-1 pl-8">
+        {view === 'friends' && (
+          <>
+            {/* Search bar */}
+            <div className="relative mb-5">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-stone-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search users by username…"
+                className="w-full max-w-lg rounded-full pl-10 pr-4 py-3 text-[14px] text-stone-700 font-sans outline-none"
+                style={{ background: colors.warmFillStrong, color: colors.interestPillText, ['--placeholder-color' as string]: colors.interestPillText }}
+              />
+            </div>
+
+            {showingSearch ? (
+              <div className="flex flex-col gap-4">
+                {searching && <p className="text-sm text-stone-400 font-sans">Searching…</p>}
+                {!searching && searchResults.length === 0 && (
+                  <p className="text-sm text-stone-400 font-sans">No users found.</p>
+                )}
+                {searchResults.map((u) => {
+                  const alreadyFriend = friends.some(f => f.id === u.id)
+                  return (
+                    <div key={u.id} className="flex items-center justify-between">
+                      <div className="flex items-center gap-5">
+                        <img src={avatarFor(u)} alt={u.username ?? ''} className="w-12 h-12 rounded-full object-cover" />
+                        <span className="text-[16px] text-black font-sans">{u.username ?? 'Unknown'}</span>
+                      </div>
+                      {alreadyFriend ? (
+                        <span className="text-[14px] text-stone-400 font-sans">Already friends</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void handleSendRequest(u.id)}
+                          disabled={actionLoading === u.id}
+                          className="cursor-pointer flex items-center gap-1.5 bg-black text-white text-[14px] font-sans px-4 py-2 rounded-full hover:opacity-80 transition disabled:opacity-50"
+                        >
+                          <UserPlus className="h-3.5 w-3.5" />
+                          {actionLoading === u.id ? 'Sending…' : 'Add'}
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-4">
+                {loading && <p className="text-sm text-stone-400 font-sans">Loading…</p>}
+                {!loading && friends.length === 0 && (
+                  <div className="flex flex-col items-center gap-3 py-12 text-center">
+                    <Users className="h-10 w-10" style={{ color: colors.warmBorder }} strokeWidth={1.5} />
+                    <p className="text-[15px] font-semibold text-stone-500 font-sans">No friends yet</p>
+                    <p className="text-sm text-stone-400 font-sans">Search for users above to add them.</p>
+                  </div>
+                )}
+                {friends.map((f) => (
+                  <div key={f.id} className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => onNavigateToCalendar(f.id)}
+                      className="cursor-pointer flex items-center gap-5 hover:opacity-80 transition"
+                    >
+                      <img src={avatarFor(f)} alt={f.username ?? ''} className="w-12 h-12 rounded-full object-cover" />
+                      <span className="text-[16px] text-black font-sans">{f.username ?? 'Unknown'}</span>
+                    </button>
+                    <div className="flex items-center gap-3">
+                      <span className="bg-black text-white text-[14px] font-sans px-4 py-2 rounded-full">Friend</span>
+                      <button
+                        type="button"
+                        onClick={() => void handleRemove(f.id)}
+                        disabled={actionLoading === f.id}
+                        className="cursor-pointer text-[13px] text-stone-400 hover:text-red-500 transition disabled:opacity-50 font-sans"
+                      >
+                        {actionLoading === f.id ? '…' : 'Remove'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {view === 'requests' && (
+          <div className="flex flex-col gap-4">
+            {loading && <p className="text-sm text-stone-400 font-sans">Loading…</p>}
+            {!loading && requests.length === 0 && (
+              <div className="flex flex-col items-center gap-3 py-12 text-center">
+                <UserPlus className="h-10 w-10" style={{ color: colors.warmBorder }} strokeWidth={1.5} />
+                <p className="text-[15px] font-semibold text-stone-500 font-sans">No pending requests</p>
+              </div>
+            )}
+            {requests.map((r) => (
+              <div key={r.id} className="flex items-center justify-between">
+                <div className="flex items-center gap-5">
+                  <img src={avatarFor(r)} alt={r.username ?? ''} className="w-12 h-12 rounded-full object-cover" />
+                  <span className="text-[16px] text-black font-sans">{r.username ?? 'Unknown'}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleDecline(r.id)}
+                    disabled={actionLoading === r.id}
+                    className="cursor-pointer text-[14px] text-stone-600 font-sans px-4 py-2 rounded-full transition disabled:opacity-50"
+                    onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)}
+                    onMouseLeave={e => (e.currentTarget.style.background = '')}
+                  >
+                    Ignore
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleAccept(r.id)}
+                    disabled={actionLoading === r.id}
+                    className="cursor-pointer bg-black text-white text-[14px] font-sans px-4 py-2.5 rounded-full hover:opacity-80 transition disabled:opacity-50"
+                  >
+                    {actionLoading === r.id ? '…' : 'Accept'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // ─── Neighborhood combobox ────────────────────────────────────────────────────
 
 function NeighborhoodCombobox({ value, onChange, options }: {
@@ -751,10 +1253,11 @@ function NeighborhoodCombobox({ value, onChange, options }: {
         className="w-full text-[15px] text-black font-sans bg-transparent border-none outline-none"
       />
       {open && filtered.length > 0 && (
-        <ul ref={listRef} className="absolute left-0 top-full z-50 mt-1 max-h-44 w-64 overflow-auto rounded-xl border border-stone-200 bg-white shadow-lg">
+        <ul ref={listRef} className="absolute left-0 top-full z-50 mt-1 max-h-44 w-64 overflow-auto rounded-xl bg-white shadow-lg" style={{ border: `1px solid ${colors.warmBorder}` }}>
           {filtered.map((opt, i) => (
             <li key={opt} onMouseDown={() => pick(opt)}
-              className={`cursor-pointer px-3 py-2 text-sm font-sans ${i === highlight ? 'bg-stone-100' : ''}`}>
+              className="cursor-pointer px-3 py-2 text-sm font-sans"
+              style={i === highlight ? { background: colors.warmFill } : {}}>
               {opt}
             </li>
           ))}

@@ -157,7 +157,7 @@ function hydratedToDbEvent(e: HydratedEvent, idx: number): DbEvent {
 }
 
 /**
- * Fetches personalised recommendations from GET /agent/for-you.
+ * Fetches personalised recommendations from GET /for-you.
  * Profile is loaded server-side from the JWT — no params needed.
  */
 export async function fetchForYouEvents(): Promise<DbEvent[]> {

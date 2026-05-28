@@ -212,16 +212,7 @@ export async function getProfile(
 export async function updateProfile(
   patch: UserProfilePatch,
 ): Promise<UserProfilePatch> {
-  try {
-    await api.patch('/users/me', patch)
-  } catch (err: unknown) {
-    // 405 = backend doesn't have PATCH /users/me yet; swallow so local state still updates
-    const status = (err as { response?: { status?: number } })?.response?.status
-    if (status !== 405) throw err
-  }
-  if (patch.username !== undefined) {
-    await supabase.auth.updateUser({ data: { username: patch.username } })
-  }
+  await api.patch('/users/me', patch)
   return patch
 }
 
@@ -277,36 +268,14 @@ export async function unsaveFavorite(eventId: string): Promise<void> {
 // ─── Going To ─────────────────────────────────────────────────────────────────
 
 export async function fetchGoingTo(): Promise<string[]> {
-  const { data: { session } } = await supabase.auth.getSession()
-  const uid = session?.user?.id
-  if (!uid) return []
-  const { data } = await supabase
-    .from('users')
-    .select('going_to_events')
-    .eq('id', uid)
-    .single()
-  return (data?.going_to_events ?? []) as string[]
+  const { data } = await api.get<{ going_to_events: string[] }>('/users/me/going-to')
+  return data?.going_to_events ?? []
 }
 
 export async function addGoingTo(eventId: string): Promise<void> {
-  const { data: { session } } = await supabase.auth.getSession()
-  const uid = session?.user?.id
-  if (!uid) return
-  const current = await fetchGoingTo()
-  if (current.includes(eventId)) return
-  await supabase
-    .from('users')
-    .update({ going_to_events: [...current, eventId] })
-    .eq('id', uid)
+  await api.post('/users/me/going-to', null, { params: { event_id: eventId } })
 }
 
 export async function removeGoingTo(eventId: string): Promise<void> {
-  const { data: { session } } = await supabase.auth.getSession()
-  const uid = session?.user?.id
-  if (!uid) return
-  const current = await fetchGoingTo()
-  await supabase
-    .from('users')
-    .update({ going_to_events: current.filter((id) => id !== eventId) })
-    .eq('id', uid)
+  await api.delete(`/users/me/going-to/${eventId}`)
 }

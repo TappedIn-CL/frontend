@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { CalendarDays, Camera, ChevronLeft, ChevronRight, Heart, LogOut, Pencil, Search, Settings, UserPlus, Users } from 'lucide-react'
+import { Camera, ChevronLeft, ChevronRight, Heart, LogOut, Pencil, Search, UserPlus, Users } from 'lucide-react'
 import EventCard from '../components/EventCard'
 import EventOverlay, { type EventOverlayEvent } from '../components/EventOverlay'
 import { useAuth } from '../context/AuthContext'
@@ -15,7 +15,6 @@ import {
   acceptFriendRequest, declineFriendRequest, removeFriend, searchUsers,
   type FriendUser,
 } from '../services/friendsApi'
-import { useFriendAttendance, type AttendingFriend } from '../hooks/useFriendAttendance'
 
 type MainTab = 'favorites' | 'calendar' | 'friends' | 'settings'
 
@@ -48,7 +47,6 @@ function Profile() {
   const navigate = useNavigate()
   const { user, profile, isProfileLoading, patchProfile, signOut } = useAuth()
   const { favorites, toggle, isFavorite } = useFavorites()
-  const getFriendsAttending = useFriendAttendance()
 
   const username = profile?.username ?? user?.email?.split('@')[0] ?? 'Username'
 
@@ -118,6 +116,21 @@ function Profile() {
         />
       </motion.div>
 
+      {/* Tab row */}
+      <motion.div
+        className="mx-10 mt-6"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] as [number, number, number, number], delay: 0.1 }}
+      >
+        <div className="flex items-center gap-3 pb-4 border-b" style={{ borderColor: colors.warmBorder }}>
+          <TabPill active={tab === 'favorites'} onClick={() => setTab('favorites')} label="Favorites" />
+          <TabPill active={tab === 'calendar'} onClick={() => setTab('calendar')} label="Calendar" />
+          <TabPill active={tab === 'friends'} onClick={() => setTab('friends')} label="Friends" />
+          <TabPill active={tab === 'settings'} onClick={() => setTab('settings')} label="Settings" />
+        </div>
+      </motion.div>
+
       {/* Content */}
       <motion.div
         className="mx-10 mt-8"
@@ -131,7 +144,6 @@ function Profile() {
             isFavorite={isFavorite}
             onToggle={toggle}
             onSelect={setSelectedEvent}
-            getFriendsAttending={getFriendsAttending}
           />
         )}
         {tab === 'calendar' && (
@@ -155,8 +167,6 @@ function Profile() {
       {selectedEvent && (
         <EventOverlay event={selectedEvent} onClose={() => setSelectedEvent(null)} />
       )}
-
-      <ProfileBottomNav tab={tab} onTabChange={setTab} />
     </div>
   )
 }
@@ -357,39 +367,24 @@ function ProfileHero({
   )
 }
 
-// ─── Bottom nav ───────────────────────────────────────────────────────────────
+// ─── Tab pill ─────────────────────────────────────────────────────────────────
 
-function ProfileBottomNav({ tab, onTabChange }: { tab: MainTab; onTabChange: (t: MainTab) => void }) {
-  const tabs: { id: MainTab; label: string; Icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
-    { id: 'favorites', label: 'Favorites', Icon: Heart },
-    { id: 'calendar', label: 'Calendar', Icon: CalendarDays },
-    { id: 'friends', label: 'Friends', Icon: Users },
-    { id: 'settings', label: 'Settings', Icon: Settings },
-  ]
+function TabPill({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-stone-200 shadow-[0_-1px_8px_rgba(0,0,0,0.06)]">
-      <div className="flex items-stretch justify-around h-16">
-        {tabs.map(({ id, label, Icon }) => {
-          const active = tab === id
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onTabChange(id)}
-              className={`relative flex flex-col items-center justify-center gap-1 flex-1 cursor-pointer transition-colors ${
-                active ? 'text-black' : 'text-stone-400 hover:text-stone-600'
-              }`}
-            >
-              {active && <span className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full bg-black" />}
-              <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.25 : 1.75} />
-              <span className={`text-[11px] font-sans leading-none ${active ? 'font-semibold' : 'font-medium'}`}>
-                {label}
-              </span>
-            </button>
-          )
-        })}
-      </div>
-    </div>
+    <motion.button
+      type="button"
+      onClick={onClick}
+      whileHover={{ scale: 1.05 }}
+      whileTap={{ scale: 0.95 }}
+      transition={{ type: 'spring', stiffness: 340, damping: 20 }}
+      className="cursor-pointer rounded-[70px] px-5 py-2 text-[13px] font-semibold font-sans transition-shadow duration-150"
+      style={active
+        ? { background: '#000', color: '#fff', boxShadow: '0 4px 12px rgba(0,0,0,0.18)' }
+        : { color: '#000' }
+      }
+    >
+      {label}
+    </motion.button>
   )
 }
 
@@ -400,13 +395,11 @@ function FavoritesGrid({
   isFavorite,
   onToggle,
   onSelect,
-  getFriendsAttending,
 }: {
   events: DbEvent[]
   isFavorite: (id: string) => boolean
   onToggle: (id: string) => void
   onSelect: (event: EventOverlayEvent) => void
-  getFriendsAttending: (eventId: string) => AttendingFriend[]
 }) {
   if (events.length === 0) {
     return (
@@ -452,7 +445,6 @@ function FavoritesGrid({
               priceLabel={event.priceLabel}
               liked={isFavorite(id)}
               onLikeToggle={() => onToggle(id)}
-              friendsAttending={getFriendsAttending(id)}
             />
           </div>
         )

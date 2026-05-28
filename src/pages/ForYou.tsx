@@ -1,26 +1,14 @@
-import { Search } from "lucide-react";
-import { useEffect, useState } from "react";
-import EventCard from "../components/EventCard";
-import EventOverlay from "../components/EventOverlay";
-import { fetchAllEvents, fetchForYouEvents, type DbEvent } from "../services/eventsApi";
-import { textStyles } from "../styles/tokens";
-import { useFavorites } from "../context/FavoritesContext";
-import { useAuth } from "../context/AuthContext";
-import { useFriendAttendance, type AttendingFriend } from "../hooks/useFriendAttendance";
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { motion } from 'framer-motion'
+import EventCard from '../components/EventCard'
+import EventOverlay from '../components/EventOverlay'
+import FloatingOrbs from '../components/FloatingOrbs'
+import { fetchAllEvents, fetchForYouEvents, type DbEvent } from '../services/eventsApi'
+import { useFavorites } from '../context/FavoritesContext'
+import { useAuth } from '../context/AuthContext'
 
-type Card = DbEvent;
-
-function SeeMoreButton() {
-  return (
-    <button
-      type="button"
-      className="inline-flex h-9.25 shrink-0 items-center justify-center gap-2.5 whitespace-nowrap rounded-[70px] bg-[#f6ad23] px-5.25 py-1.75 font-semibold text-[15.4px] text-white transition hover:opacity-90"
-    >
-      <Search className="h-[18px] w-[18px]" strokeWidth={2.5} />
-      See more
-    </button>
-  );
-}
+type Card = DbEvent
 
 function CardSkeleton() {
   return (
@@ -41,14 +29,14 @@ function Section({
   isLast,
   onCardSelect,
   loading,
-  getFriendsAttending,
+  index,
 }: {
-  title: string;
-  cards: Card[];
-  isLast: boolean;
-  onCardSelect: (card: Card) => void;
-  loading: boolean;
-  getFriendsAttending: (eventId: string) => AttendingFriend[];
+  title: string
+  cards: Card[]
+  isLast: boolean
+  onCardSelect: (card: Card) => void
+  loading: boolean
+  index: number
 }) {
   const { isFavorite, toggle } = useFavorites()
   const rowRef = useRef<HTMLDivElement>(null)
@@ -125,7 +113,6 @@ function Section({
                     priceLabel={card.priceLabel}
                     liked={isFavorite(favId)}
                     onLikeToggle={() => toggle(favId)}
-                    friendsAttending={getFriendsAttending(favId)}
                   />
                 </motion.div>
               )
@@ -144,8 +131,7 @@ function ForYou() {
   const [error, setError] = useState<string | null>(null)
   const [selectedCard, setSelectedCard] = useState<Card | null>(null)
 
-  useAuth();
-  const getFriendsAttending = useFriendAttendance();
+  useAuth()
 
   useEffect(() => {
     Promise.all([fetchForYouEvents(), fetchAllEvents()])
@@ -188,7 +174,7 @@ function ForYou() {
             isLast={idx === sections.length - 1}
             onCardSelect={setSelectedCard}
             loading={loading}
-            getFriendsAttending={getFriendsAttending}
+            index={idx}
           />
         ))}
       </div>

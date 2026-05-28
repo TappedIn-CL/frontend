@@ -1,17 +1,18 @@
-import { Heart } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { Heart } from 'lucide-react';
+import type { AttendingFriend } from '../hooks/useFriendAttendance';
 
 export type EventCardProps = {
-  imageUrl?: string
-  name: string
-  recommendationScore: number
-  time: string
-  date: string
-  address: string
-  priceLabel?: string
-  liked?: boolean
-  onLikeToggle?: () => void
-}
+  imageUrl?: string;
+  name: string;
+  recommendationScore: number;
+  time: string;
+  date: string;
+  address: string;
+  priceLabel?: string;
+  liked?: boolean;
+  onLikeToggle?: () => void;
+  friendsAttending?: AttendingFriend[];
+};
 
 export default function EventCard({
   imageUrl,
@@ -23,8 +24,11 @@ export default function EventCard({
   priceLabel,
   liked = false,
   onLikeToggle,
+  friendsAttending = [],
 }: EventCardProps) {
-  const scorePercent = `${Math.round(recommendationScore * 10)}%`
+  const scorePercent = `${Math.round(recommendationScore * 10)}%`;
+  const visibleFriends = friendsAttending.slice(0, 4);
+  const extraCount = friendsAttending.length - visibleFriends.length;
 
   return (
     <div
@@ -76,9 +80,34 @@ export default function EventCard({
         <p className="truncate text-[15px] leading-none" style={{ color: '#5c5d6b', fontFamily: 'Geist, Inter, sans-serif' }}>
           {time} | {date}{priceLabel ? ` | ${priceLabel}` : ''}
         </p>
-        <p className="truncate text-[15px] leading-none" style={{ color: '#5c5d6b', fontFamily: 'Geist, Inter, sans-serif' }}>
-          {address}
-        </p>
+        <p className="truncate text-[15px] font-normal text-black">{address}</p>
+
+        {friendsAttending.length > 0 && (
+          <div className="flex items-center gap-2">
+            <div className="flex">
+              {visibleFriends.map((friend, i) => (
+                <img
+                  key={friend.id}
+                  src={friend.avatar_url ?? `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(friend.username ?? friend.id)}`}
+                  alt={friend.username ?? ''}
+                  className="h-[22px] w-[22px] rounded-full object-cover ring-2 ring-[#D9D9D9]"
+                  style={{ marginLeft: i > 0 ? '-6px' : '0' }}
+                />
+              ))}
+              {extraCount > 0 && (
+                <div
+                  className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-stone-400 text-[9px] font-bold text-white ring-2 ring-[#D9D9D9]"
+                  style={{ marginLeft: '-6px' }}
+                >
+                  +{extraCount}
+                </div>
+              )}
+            </div>
+            <span className="text-[11px] font-medium text-stone-600">
+              {friendsAttending.length === 1 ? '1 friend going' : `${friendsAttending.length} friends going`}
+            </span>
+          </div>
+        )}
       </div>
     </div>
   )

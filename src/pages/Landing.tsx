@@ -1,26 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from "framer-motion";
-import FloatingOrbs from "../components/FloatingOrbs";
-import { Heart, Search, SlidersHorizontal, Star } from "lucide-react";
-import { useLocation } from "react-router-dom";
-import { APIProvider, AdvancedMarker, Map } from "@vis.gl/react-google-maps";
-import AuthModal from "../components/AuthModal";
-import EventOverlay from "../components/EventOverlay";
-import FilterModal from "../components/FilterModal";
-import type { FilterState } from "../components/FilterModal";
-import { useFavorites } from "../context/FavoritesContext";
-import { runAgentSearch } from "../features/search/agentSearch";
-import { mockEvents } from "../data/mockEvents";
-// ─── constants ────────────────────────────────────────────────────────────────
+import { useEffect, useRef, useState } from 'react'
+import { Heart, Search, SlidersHorizontal, Star } from 'lucide-react'
+import { useLocation } from 'react-router-dom'
+import { APIProvider, AdvancedMarker, Map } from '@vis.gl/react-google-maps'
+import AuthModal from '../components/AuthModal'
+import EventOverlay from '../components/EventOverlay'
+import FilterModal from '../components/FilterModal'
+import type { FilterState } from '../components/FilterModal'
+import { useFavorites } from '../context/FavoritesContext'
+import { runAgentSearch } from '../features/search/agentSearch'
+import { mockEvents } from '../data/mockEvents'
+import StreamingLoadIndicator from '../components/StreamingLoadIndicator'
 
-const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? "";
-const GOOGLE_MAPS_ID = import.meta.env.VITE_GOOGLE_MAPS_ID ?? "tappedin_map";
-const LA_CENTER = { lat: 34.05, lng: -118.3 };
+// ─── constants ───────────────────────────────────────────────────────────────
 
-const VIBE_CHIPS = [
-  ["Happening Now", "Chill", "Hype", "Adventurous", "Nightlife", "Comedy"],
-  ["With Friends", "Creative", "Foodie", "Cozy", "Date Night", "Music"],
-] as const;
+const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? ''
+const GOOGLE_MAPS_ID = import.meta.env.VITE_GOOGLE_MAPS_ID ?? 'tappedin_map'
+const LA_CENTER = { lat: 34.05, lng: -118.30 }
+
+const moodTags = [
+  'Chill', 'Hype', 'Creative', 'Adventurous', 'Foodie', 'Music',
+  'Nightlife', 'Comedy', 'Wellness', 'Sports', 'Date Night', 'With Friends',
+] as const
 
 const rotatingPhrases = [
   "the latest food spots...",
@@ -280,105 +280,6 @@ function SearchBarShell({
   );
 }
 
-// ─── skeleton ─────────────────────────────────────────────────────────────────
-
-function ResultCardSkeleton() {
-  return (
-    <div className="overflow-hidden rounded-2xl bg-white/60 shadow-sm">
-      <div className="grid sm:grid-cols-[160px_minmax(0,1fr)]">
-        <div className="h-[140px] animate-pulse bg-stone-200/80 sm:h-full" />
-        <div className="flex flex-col gap-3 p-4">
-          <div className="h-4 w-2/3 animate-pulse rounded-md bg-stone-200" />
-          <div className="h-3 w-1/3 animate-pulse rounded-md bg-stone-200" />
-          <div className="space-y-2 mt-1">
-            <div className="h-3 w-full animate-pulse rounded bg-stone-100" />
-            <div className="h-3 w-5/6 animate-pulse rounded bg-stone-100" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── result card ──────────────────────────────────────────────────────────────
-
-function ResultCard({
-  event,
-  onOpen,
-  liked,
-  onToggleLike,
-}: {
-  event: SearchEvent;
-  onOpen: () => void;
-  liked: boolean;
-  onToggleLike: () => void;
-}) {
-  return (
-    <motion.div
-      layout
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      whileHover={{ y: -2, boxShadow: "0 16px 40px rgba(46,36,7,0.12)" }}
-      whileTap={{ scale: 0.99 }}
-      onClick={onOpen}
-      className="cursor-pointer overflow-hidden rounded-2xl bg-white shadow-[0_6px_20px_rgba(46,36,7,0.07)] transition-shadow duration-200"
-    >
-      <div className="grid sm:grid-cols-[160px_minmax(0,1fr)]">
-        <div className="relative h-[140px] bg-stone-100 sm:h-full">
-          {event.imageUrl && (
-            <img
-              src={event.imageUrl}
-              alt={event.name}
-              className="h-full w-full object-cover"
-            />
-          )}
-          <motion.button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleLike();
-            }}
-            whileHover={{ scale: 1.15 }}
-            whileTap={{ scale: 0.9 }}
-            aria-label={liked ? "Remove from saved" : "Save event"}
-            className="absolute right-2.5 top-2.5 rounded-full bg-white/90 p-1.5 shadow-sm"
-          >
-            <Heart
-              className="h-3.5 w-3.5 text-stone-800"
-              strokeWidth={2}
-              fill={liked ? "currentColor" : "none"}
-            />
-          </motion.button>
-        </div>
-        <div className="flex flex-col gap-2.5 p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="font-semibold tracking-tight text-black leading-snug">
-                {event.name}
-              </p>
-              <p className="mt-0.5 text-[13px] text-stone-500">
-                {event.category} · {event.locationName}
-              </p>
-            </div>
-            <div className="flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 shrink-0">
-              <Star className="h-3 w-3 fill-current" strokeWidth={0} />
-              {event.recommendationScore.toFixed(1)}
-            </div>
-          </div>
-          <p className="text-[13px] leading-5 text-stone-600 line-clamp-2">
-            {event.description}
-          </p>
-          <div className="text-[12px] text-stone-400 space-y-0.5">
-            <p>
-              {event.time} · {event.date}
-            </p>
-            <p className="truncate">{event.address}</p>
-          </div>
-        </div>
-      </div>
-    </motion.div>
-  );
-}
 
 // ─── main component ───────────────────────────────────────────────────────────
 
@@ -682,15 +583,7 @@ function Landing() {
                           className="max-w-[90%] rounded-[22px] rounded-tl-[6px] bg-[#fff8f0] px-5 py-4 text-[14px] text-stone-700 shadow-[0_8px_24px_rgba(46,36,7,0.07)]"
                         >
                           {turn.isLoading ? (
-                            <>
-                              <p className="text-[14px] leading-6 text-stone-400 italic">
-                                {turn.phase ?? "Searching events..."}
-                              </p>
-                              <div className="mt-3 space-y-2.5">
-                                <ResultCardSkeleton />
-                                <ResultCardSkeleton />
-                              </div>
-                            </>
+                            <StreamingLoadIndicator phase={turn.phase ?? 'Searching events...'} />
                           ) : turn.error ? (
                             <p className="text-[14px] leading-6 text-red-500">
                               {turn.error}

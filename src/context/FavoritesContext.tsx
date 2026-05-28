@@ -58,7 +58,9 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       next.add(id)
       setFavorites(next)
 
-      void saveFavorite(id)
+      void saveFavorite(id).catch(() => {
+        setFavorites(favorites)
+      })
 
       return true
     },
@@ -74,7 +76,9 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
       next.delete(id)
       setFavorites(next)
 
-      void unsaveFavorite(id)
+      void unsaveFavorite(id).catch(() => {
+        setFavorites(favorites)
+      })
 
       return true
     },
@@ -85,14 +89,15 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     (id: string) => {
       if (!requireAuth()) return false
 
+      const previous = favorites
       const next = new Set(favorites)
 
       if (next.has(id)) {
         next.delete(id)
-        void unsaveFavorite(id)
+        void unsaveFavorite(id).catch(() => setFavorites(previous))
       } else {
         next.add(id)
-        void saveFavorite(id)
+        void saveFavorite(id).catch(() => setFavorites(previous))
       }
 
       setFavorites(next)

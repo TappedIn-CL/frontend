@@ -249,15 +249,18 @@ export function writePreferencesLocal(prefs: UserPreferences) {
   }
 }
 
-// fetch current user's favorited event IDs from backend
+// GET /users/me/favorites returns hydrated events; extract IDs for context state.
+type FavoriteEventRow = { id: string }
+
 export async function fetchFavorites(): Promise<string[]> {
-  const { data } = await api.get<{ favorite_events: string[] }>('/users/me/favorites')
-  return data?.favorite_events ?? []
+  const { data } = await api.get<FavoriteEventRow[]>('/users/me/favorites')
+  if (!Array.isArray(data)) return []
+  return data.map((e) => String(e.id))
 }
 
-// add an event ID to the current user's favorites in the backend
+// POST /users/me/favorites expects JSON body { event_id } (FavoriteCreate).
 export async function saveFavorite(eventId: string): Promise<void> {
-  await api.post('/users/me/favorites', null, { params: { event_id: eventId } })
+  await api.post('/users/me/favorites', { event_id: eventId })
 }
 
 // remove an event ID from the current user's favorites in the backend

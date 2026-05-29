@@ -105,7 +105,7 @@ function Layout() {
                 whileHover={{ scale: 1.1, boxShadow: '0 0 18px rgba(255,255,255,0.85)' }}
                 whileTap={{ scale: 0.94 }}
                 transition={{ type: 'spring', stiffness: 340, damping: 20 }}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-full overflow-hidden border border-gray-200 bg-gray-100"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-full overflow-hidden border border-gray-200 bg-gray-100 cursor-pointer"
                 aria-label={user ? 'Go to profile' : 'Sign in'}
               >
                 {user ? (

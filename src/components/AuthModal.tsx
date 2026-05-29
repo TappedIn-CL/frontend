@@ -364,7 +364,7 @@ export default function AuthModal({ open, onClose, initialView = 'main' }: AuthM
           width: 340px;
           height: 83px;
           border-radius: 18px;
-          background: #D9D9D9;
+          background: #ffe8d4;
           border: none;
           cursor: pointer;
           font-family: Inter, -apple-system, sans-serif;
@@ -375,7 +375,7 @@ export default function AuthModal({ open, onClose, initialView = 'main' }: AuthM
           transition: background 0.18s, transform 0.15s, box-shadow 0.15s;
         }
         .auth-gray-btn:hover {
-          background: #c8c8c8;
+          background: #f6c89a;
           transform: translateY(-2px);
           box-shadow: 0 8px 20px rgba(0,0,0,0.12);
         }
@@ -457,7 +457,7 @@ export default function AuthModal({ open, onClose, initialView = 'main' }: AuthM
           width: 100%;
           padding: 8px;
           border-radius: 12px;
-          background: #EEEEEF;
+          background: #fff3ec;
           border: none;
           outline: none;
           font-family: Inter, -apple-system, sans-serif;
@@ -468,7 +468,7 @@ export default function AuthModal({ open, onClose, initialView = 'main' }: AuthM
         }
         .auth-field-input::placeholder { color: #898989; }
         .auth-field-input { transition: box-shadow 0.18s, background 0.18s; }
-        .auth-field-input:hover { background: #e4e4e5; }
+        .auth-field-input:hover { background: #ffe8d4; }
         .auth-field-input:focus { box-shadow: 0 0 0 2.5px rgba(246,173,35,0.55); background: #fff; }
 
         .auth-submit-btn {

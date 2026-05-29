@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import LoadingSpinner from '../components/LoadingSpinner'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Camera, ChevronLeft, ChevronRight, Heart, LogOut, Pencil, Search, UserPlus, Users } from 'lucide-react'
@@ -63,23 +64,30 @@ function Profile() {
   // Going-to events
   const [goingToIds, setGoingToIds] = useState<string[]>([])
   const [goingToEvents, setGoingToEvents] = useState<DbEvent[]>([])
+  const [goingToReady, setGoingToReady] = useState(false)
 
   const refreshGoingTo = useCallback(async () => {
     const ids = await fetchGoingTo()
     setGoingToIds(ids)
-    if (ids.length === 0) { setGoingToEvents([]); return }
-    const events = await fetchEventsByIds(ids)
-    setGoingToEvents(events)
+    if (ids.length === 0) { setGoingToEvents([]) }
+    else {
+      const events = await fetchEventsByIds(ids)
+      setGoingToEvents(events)
+    }
+    setGoingToReady(true)
   }, [])
 
   useEffect(() => { if (user) void refreshGoingTo() }, [user, refreshGoingTo])
 
   // Friends count
   const [friendsCount, setFriendsCount] = useState(0)
+  const [friendsReady, setFriendsReady] = useState(false)
   useEffect(() => {
     if (!user) return
-    void fetchFriends().then((f) => setFriendsCount(f.length))
+    void fetchFriends().then((f) => { setFriendsCount(f.length); setFriendsReady(true) })
   }, [user])
+
+  const pageLoading = isProfileLoading || !user || !goingToReady || !friendsReady
 
   const handleSignOut = async () => {
     await signOut()
@@ -90,6 +98,14 @@ function Profile() {
     if (!user) return
     const url = await uploadAvatar(user.id, file)
     await patchProfile({ avatar_url: url })
+  }
+
+  if (pageLoading) {
+    return (
+      <div className="flex min-h-[calc(100svh-73px)] items-center justify-center">
+        <LoadingSpinner size="lg" label="Loading profile…" />
+      </div>
+    )
   }
 
   return (
@@ -252,16 +268,17 @@ function ProfileHero({
 
         {/* Avatar with upload overlay */}
         <div className="flex flex-col items-center gap-1.5 shrink-0">
-          <div
-            className="relative group cursor-pointer"
+          <button
+            type="button"
             onClick={() => fileInputRef.current?.click()}
+            className="relative group cursor-pointer rounded-full border-0 bg-transparent p-0"
           >
             <img
               src={avatarSrc}
               alt={username}
-              className="h-32 w-32 rounded-full object-cover"
+              className="h-32 w-32 rounded-full object-cover pointer-events-none"
             />
-            <div className="absolute inset-0 rounded-full bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="absolute inset-0 rounded-full bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
               {avatarLoading
                 ? <span className="text-white text-[11px] font-medium">Uploading…</span>
                 : <Camera className="h-6 w-6 text-white" />}
@@ -273,7 +290,7 @@ function ProfileHero({
               onChange={(e) => void handleFile(e)}
               className="hidden"
             />
-          </div>
+          </button>
           {avatarError && (
             <p className="text-[11px] text-red-500 max-w-32 text-center leading-tight">{avatarError}</p>
           )}
@@ -795,9 +812,19 @@ function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
 
 const DOW_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
+const PASTEL_PALETTE = [
+  { bg: '#fce4ec', text: '#b5294e' },
+  { bg: '#e8f5e9', text: '#2e7d32' },
+  { bg: '#dbeafe', text: '#1d4ed8' },
+  { bg: '#fef3c7', text: '#b45309' },
+  { bg: '#ede9fe', text: '#6d28d9' },
+  { bg: '#ccfbf1', text: '#0f766e' },
+  { bg: '#fee2e2', text: '#b91c1c' },
+  { bg: '#fae8ff', text: '#86198f' },
+]
+
 function buildCalendarDays(year: number, month: number): { date: Date; isCurrentMonth: boolean }[] {
   const first = new Date(year, month, 1)
-  // Monday-anchored: getDay() returns 0=Sun; shift so Mon=0
   const startOffset = (first.getDay() + 6) % 7
   const days: { date: Date; isCurrentMonth: boolean }[] = []
   for (let i = startOffset - 1; i >= 0; i--) {
@@ -818,6 +845,16 @@ function toDateKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
+function getStartTime(time: string): string {
+  if (!time) return ''
+  const start = time.split('-')[0].trim()
+  if (!/[ap]m/i.test(start)) {
+    if (/PM/i.test(time) && !/AM/i.test(time)) return `${start} PM`
+    if (/AM/i.test(time)) return `${start} AM`
+  }
+  return start
+}
+
 function CalendarTab({
   goingToEvents,
   onSelectEvent,
@@ -828,24 +865,32 @@ function CalendarTab({
   const today = new Date()
   const [viewYear, setViewYear] = useState(today.getFullYear())
   const [viewMonth, setViewMonth] = useState(today.getMonth())
-  const [pickerDay, setPickerDay] = useState<string | null>(null)
+  const [selectedDay, setSelectedDay] = useState<string | null>(null)
 
   const prevMonth = () => {
     if (viewMonth === 0) { setViewYear(y => y - 1); setViewMonth(11) }
     else setViewMonth(m => m - 1)
-    setPickerDay(null)
+    setSelectedDay(null)
   }
   const nextMonth = () => {
     if (viewMonth === 11) { setViewYear(y => y + 1); setViewMonth(0) }
     else setViewMonth(m => m + 1)
-    setPickerDay(null)
+    setSelectedDay(null)
   }
+
+  // Assign each event a stable pastel color by its global index
+  const eventColorMap = useMemo(() => {
+    const map = new Map<string, { bg: string; text: string }>()
+    goingToEvents.forEach((ev, i) => {
+      map.set(String(ev.id), PASTEL_PALETTE[i % PASTEL_PALETTE.length])
+    })
+    return map
+  }, [goingToEvents])
 
   const eventsByDate = useMemo(() => {
     const map: Record<string, DbEvent[]> = {}
     for (const ev of goingToEvents) {
       if (!ev.date) continue
-      // ev.date is MM/DD/YYYY from formatDate
       const [mm, dd, yyyy] = ev.date.split('/')
       if (!mm || !dd || !yyyy) continue
       const key = `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`
@@ -857,29 +902,26 @@ function CalendarTab({
 
   const days = useMemo(() => buildCalendarDays(viewYear, viewMonth), [viewYear, viewMonth])
   const todayKey = toDateKey(today)
-
   const monthLabel = new Date(viewYear, viewMonth, 1).toLocaleString('default', { month: 'long', year: 'numeric' })
-
-  const pickerEvents = pickerDay ? (eventsByDate[pickerDay] ?? []) : []
+  const selectedEvents = selectedDay ? (eventsByDate[selectedDay] ?? []) : []
 
   return (
-    <div className="flex flex-col items-center">
-    <div className="w-full max-w-lg">
+    <div className="w-full">
       {/* Month nav */}
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex items-center justify-between mb-4">
         <span className="font-bold text-[18px] text-black font-sans">{monthLabel}</span>
         <div className="flex items-center gap-2">
           {(viewYear !== today.getFullYear() || viewMonth !== today.getMonth()) && (
             <button
-              onClick={() => { setViewYear(today.getFullYear()); setViewMonth(today.getMonth()); setPickerDay(null) }}
+              onClick={() => { setViewYear(today.getFullYear()); setViewMonth(today.getMonth()); setSelectedDay(null) }}
               className="cursor-pointer text-[13px] font-medium text-stone-600 hover:text-black rounded-full px-3 py-1 transition font-sans"
-            style={{ border: `1px solid ${colors.warmBorder}` }}
+              style={{ border: `1px solid ${colors.warmBorder}` }}
             >
               Today
             </button>
           )}
           <div className="flex gap-1">
-            <button onClick={prevMonth} className="cursor-pointer p-2 rounded-full transition" style={{ }} onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)} onMouseLeave={e => (e.currentTarget.style.background = '')} aria-label="Previous month">
+            <button onClick={prevMonth} className="cursor-pointer p-2 rounded-full transition" onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)} onMouseLeave={e => (e.currentTarget.style.background = '')} aria-label="Previous month">
               <ChevronLeft className="h-4 w-4 text-stone-600" />
             </button>
             <button onClick={nextMonth} className="cursor-pointer p-2 rounded-full transition" onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)} onMouseLeave={e => (e.currentTarget.style.background = '')} aria-label="Next month">
@@ -889,78 +931,120 @@ function CalendarTab({
         </div>
       </div>
 
-      {/* Day-of-week headers */}
+      {/* DOW headers */}
       <div className="grid grid-cols-7 mb-1">
         {DOW_LABELS.map(d => (
-          <div key={d} className="text-center text-[12px] font-semibold text-stone-400 font-sans py-1">{d}</div>
+          <div key={d} className="text-center text-[11px] font-semibold text-stone-400 font-sans py-1 uppercase tracking-wide">{d}</div>
         ))}
       </div>
 
-      {/* Day grid */}
-      <div className="grid grid-cols-7">
+      {/* Calendar grid */}
+      <div
+        className="grid grid-cols-7"
+        style={{ border: '1px solid #f0ede8', borderRadius: '16px', overflow: 'hidden' }}
+      >
         {days.map(({ date, isCurrentMonth }, i) => {
           const key = toDateKey(date)
           const events = eventsByDate[key] ?? []
           const hasEvents = events.length > 0
           const isToday = key === todayKey
-          const isPicker = key === pickerDay
+          const isSelected = key === selectedDay
+          const showRight = (i + 1) % 7 !== 0
+          const showBottom = i < days.length - 7
 
           return (
-            <div key={i} className="flex flex-col items-center py-1">
-              <button
-                type="button"
-                onClick={() => {
-                  if (!hasEvents) return
-                  if (events.length === 1) { onSelectEvent(events[0]); setPickerDay(null) }
-                  else setPickerDay(isPicker ? null : key)
-                }}
-                className={`relative flex items-center justify-center w-9 h-9 rounded-full text-[14px] font-sans transition
-                  ${hasEvents ? 'cursor-pointer' : 'cursor-default'}
-                  ${isToday && !hasEvents ? 'ring-2' : ''}
-                  ${hasEvents ? 'text-white font-semibold' : isCurrentMonth ? 'text-black' : 'text-stone-300'}
-                `}
-                style={hasEvents ? { background: colors.calendarEventDot } : isToday ? { background: colors.calendarToday, color: '#000' } : {}}
-                aria-label={hasEvents ? `${events.length} event${events.length > 1 ? 's' : ''} on ${key}` : undefined}
-                disabled={!hasEvents}
-              >
-                {date.getDate()}
-                {hasEvents && events.length > 1 && (
-                  <span className="absolute -top-1 -right-1 flex items-center justify-center w-4 h-4 rounded-full bg-black text-white text-[9px] font-bold">
-                    {events.length}
-                  </span>
-                )}
-              </button>
+            <div
+              key={i}
+              onClick={() => {
+                if (!hasEvents) { setSelectedDay(null); return }
+                if (events.length === 1) { onSelectEvent(events[0]); setSelectedDay(null); return }
+                setSelectedDay(isSelected ? null : key)
+              }}
+              className={`min-h-[88px] p-1.5 flex flex-col gap-0.5 transition-colors ${hasEvents ? 'cursor-pointer' : 'cursor-default'}`}
+              style={{
+                background: isSelected ? '#fff8f0' : isToday ? '#fdfaf6' : '#fff',
+                borderRight: showRight ? '1px solid #f0ede8' : 'none',
+                borderBottom: showBottom ? '1px solid #f0ede8' : 'none',
+              }}
+            >
+              {/* Day number */}
+              <div className="flex justify-center mb-0.5">
+                <span
+                  className="inline-flex items-center justify-center w-6 h-6 rounded-full text-[12px] font-sans font-medium transition-colors"
+                  style={
+                    isToday
+                      ? { background: '#000', color: '#fff', fontWeight: 700 }
+                      : isCurrentMonth
+                        ? { color: '#1c1917' }
+                        : { color: '#d4d4d4' }
+                  }
+                >
+                  {date.getDate()}
+                </span>
+              </div>
+
+              {/* Event pills — up to 2 visible */}
+              {events.slice(0, 2).map((ev) => {
+                const color = eventColorMap.get(String(ev.id)) ?? PASTEL_PALETTE[0]
+                return (
+                  <div
+                    key={String(ev.id)}
+                    className="rounded-[5px] px-1.5 py-0.5 leading-tight"
+                    style={{ background: color.bg }}
+                  >
+                    <p className="text-[10px] font-semibold truncate" style={{ color: color.text }}>{ev.name}</p>
+                    <p className="text-[9px] truncate" style={{ color: color.text, opacity: 0.75 }}>{getStartTime(ev.time)}</p>
+                  </div>
+                )
+              })}
+
+              {/* Overflow badge */}
+              {events.length > 2 && (
+                <div className="rounded-[5px] px-1.5 py-0.5 bg-stone-100">
+                  <p className="text-[10px] font-medium text-stone-500">+{events.length - 2} more</p>
+                </div>
+              )}
             </div>
           )
         })}
       </div>
 
-      {/* Multi-event day picker */}
-      {pickerDay && pickerEvents.length > 1 && (
-        <div className="mt-4 rounded-2xl overflow-hidden" style={{ border: `1px solid ${colors.warmBorder}` }}>
-          <div className="px-4 py-2 border-b" style={{ background: colors.warmFill, borderColor: colors.warmBorder }}>
+      {/* Selected day detail list */}
+      {selectedDay && selectedEvents.length > 1 && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2 }}
+          className="mt-4 rounded-2xl overflow-hidden"
+          style={{ border: `1px solid ${colors.warmBorder}` }}
+        >
+          <div className="px-4 py-2.5 border-b" style={{ background: colors.warmFill, borderColor: colors.warmBorder }}>
             <span className="text-[13px] font-semibold text-stone-600 font-sans">
-              {pickerEvents.length} events on {new Date(pickerDay + 'T12:00:00').toLocaleDateString('default', { month: 'short', day: 'numeric' })}
+              {new Date(selectedDay + 'T12:00:00').toLocaleDateString('default', { weekday: 'long', month: 'long', day: 'numeric' })}
             </span>
           </div>
-          {pickerEvents.map((ev) => (
-            <button
-              key={String(ev.id)}
-              type="button"
-              onClick={() => { onSelectEvent(ev); setPickerDay(null) }}
-              className="cursor-pointer w-full flex items-center justify-between gap-3 px-4 py-3 border-b last:border-b-0 text-left transition"
-              style={{ borderColor: colors.warmFill }}
-              onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)}
-              onMouseLeave={e => (e.currentTarget.style.background = '')}
-            >
-              <div>
-                <p className="text-[14px] font-semibold text-black font-sans leading-tight">{ev.name}</p>
-                <p className="text-[12px] text-stone-500 font-sans">{ev.time} · {ev.locationName}</p>
-              </div>
-              <span className="text-[12px] text-stone-400 font-sans shrink-0">{ev.priceLabel}</span>
-            </button>
-          ))}
-        </div>
+          {selectedEvents.map((ev) => {
+            const color = eventColorMap.get(String(ev.id)) ?? PASTEL_PALETTE[0]
+            return (
+              <button
+                key={String(ev.id)}
+                type="button"
+                onClick={() => { onSelectEvent(ev); setSelectedDay(null) }}
+                className="cursor-pointer w-full flex items-center gap-3 px-4 py-3 border-b last:border-b-0 text-left transition"
+                style={{ borderColor: colors.warmFill }}
+                onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)}
+                onMouseLeave={e => (e.currentTarget.style.background = '')}
+              >
+                <div className="w-1.5 self-stretch rounded-full flex-none" style={{ background: color.bg, border: `1.5px solid ${color.text}20` }} />
+                <div className="flex-1 min-w-0">
+                  <p className="text-[14px] font-semibold text-black font-sans leading-tight truncate">{ev.name}</p>
+                  <p className="text-[12px] text-stone-500 font-sans mt-0.5">{ev.time} · {ev.locationName}</p>
+                </div>
+                <span className="text-[12px] text-stone-400 font-sans shrink-0">{ev.priceLabel}</span>
+              </button>
+            )
+          })}
+        </motion.div>
       )}
 
       {/* Empty state */}
@@ -973,7 +1057,6 @@ function CalendarTab({
           <p className="mt-0.5 text-sm text-stone-500 font-sans">Mark events as "Going To" to see them here.</p>
         </div>
       )}
-    </div>
     </div>
   )
 }

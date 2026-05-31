@@ -28,10 +28,10 @@ function Slider({
   )
 
   const trackClass = variant === 'filter' ? 'bg-stone-900' : 'bg-stone-200'
-  const rangeClass = variant === 'filter' ? 'bg-sky-400' : 'bg-stone-900'
+  const rangeClass = variant === 'filter' ? 'bg-[#f97316]' : 'bg-stone-900'
   const thumbClass =
     variant === 'filter'
-      ? 'block size-[16px] shrink-0 rounded-full bg-stone-900 outline-none ring-2 ring-sky-400/40 transition-[box-shadow,transform] hover:scale-110 focus-visible:ring-4 disabled:opacity-50'
+      ? 'block size-[16px] shrink-0 rounded-full bg-stone-900 outline-none ring-2 ring-[#f97316]/40 transition-[box-shadow,transform] hover:scale-110 focus-visible:ring-4 disabled:opacity-50'
       : 'block size-[22px] shrink-0 rounded-full border-none bg-white shadow-[0_1px_6px_rgba(0,0,0,0.22),0_0_0_1.5px_rgba(0,0,0,0.08)] outline-none transition-shadow focus-visible:shadow-[0_2px_10px_rgba(0,0,0,0.28),0_0_0_2px_rgba(0,0,0,0.12)] disabled:pointer-events-none disabled:opacity-50'
 
   return (

@@ -6,6 +6,7 @@ import '@fontsource/inter/700.css'
 import { AuthProvider } from './context/AuthContext'
 import { AuthPromptProvider } from './context/AuthPromptContext'
 import { FavoritesProvider } from './context/FavoritesContext'
+import { GoingToProvider } from './context/GoingToContext'
 import { LocationProvider } from './context/LocationContext'
 import './index.css'
 import App from './App.tsx'
@@ -17,7 +18,9 @@ createRoot(document.getElementById('root')!).render(
         <AuthProvider>
           <AuthPromptProvider>
             <FavoritesProvider>
-              <App />
+              <GoingToProvider>
+                <App />
+              </GoingToProvider>
             </FavoritesProvider>
           </AuthPromptProvider>
         </AuthProvider>

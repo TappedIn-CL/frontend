@@ -31,7 +31,7 @@ const DAYS = Array.from({ length: 31 }, (_, i) => i + 1)
 const field: React.CSSProperties = {
   padding: '10px 14px',
   borderRadius: '12px',
-  background: '#EEEEEF',
+  background: '#fff3ec',
   border: '2px solid transparent',
   outline: 'none',
   fontFamily: 'Inter, -apple-system, sans-serif',
@@ -136,7 +136,7 @@ export default function Onboarding() {
                 placeholder="Create a Username"
                 style={field}
                 onFocus={e => { e.currentTarget.style.borderColor = '#f6ad23'; e.currentTarget.style.background = '#fff'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(246,173,35,0.18)' }}
-                onBlur={e => { e.currentTarget.style.borderColor = 'transparent'; e.currentTarget.style.background = '#EEEEEF'; e.currentTarget.style.boxShadow = 'none' }}
+                onBlur={e => { e.currentTarget.style.borderColor = 'transparent'; e.currentTarget.style.background = '#fff3ec'; e.currentTarget.style.boxShadow = 'none' }}
               />
             </div>
 
@@ -155,7 +155,7 @@ export default function Onboarding() {
                     onChange={e => onChange(e.target.value)}
                     style={{ ...field, flex: 1, width: 'auto', cursor: 'pointer' }}
                     onFocus={e => { e.currentTarget.style.borderColor = '#f6ad23'; e.currentTarget.style.background = '#fff'; e.currentTarget.style.boxShadow = '0 0 0 3px rgba(246,173,35,0.18)' }}
-                    onBlur={e => { e.currentTarget.style.borderColor = 'transparent'; e.currentTarget.style.background = '#EEEEEF'; e.currentTarget.style.boxShadow = 'none' }}
+                    onBlur={e => { e.currentTarget.style.borderColor = 'transparent'; e.currentTarget.style.background = '#fff3ec'; e.currentTarget.style.boxShadow = 'none' }}
                   >
                     <option value="" disabled>{placeholder}</option>
                     {options.map(o => <option key={o} value={o}>{o}</option>)}
@@ -179,7 +179,7 @@ export default function Onboarding() {
                       flex: 1,
                       padding: '10px 12px',
                       borderRadius: '12px',
-                      background: gender === option ? '#000' : '#EEEEEF',
+                      background: gender === option ? '#000' : '#ffe8d4',
                       color: gender === option ? '#fff' : '#303030',
                       border: 'none',
                       cursor: 'pointer',

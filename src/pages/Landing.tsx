@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from "framer-motion";
 import FloatingOrbs from "../components/FloatingOrbs";
-import { Heart, Search, SlidersHorizontal, Star } from "lucide-react";
+import { Heart, SlidersHorizontal, Star } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { APIProvider, AdvancedMarker, Map } from "@vis.gl/react-google-maps";
-import AuthModal from "../components/AuthModal";
 import EventOverlay from "../components/EventOverlay";
 import FilterModal from "../components/FilterModal";
+import LoadingSpinner from "../components/LoadingSpinner";
 import type { FilterState } from "../components/FilterModal";
 import { useFavorites } from "../context/FavoritesContext";
+import { useAuth } from "../context/AuthContext";
+import { useAuthPrompt } from "../context/AuthPromptContext";
 import { runAgentSearch } from "../features/search/agentSearch";
 import { mockEvents } from "../data/mockEvents";
 // ─── constants ────────────────────────────────────────────────────────────────
@@ -21,16 +23,6 @@ const VIBE_CHIPS = [
   ["Happening Now", "Chill", "Hype", "Adventurous", "Nightlife", "Comedy"],
   ["With Friends", "Creative", "Foodie", "Cozy", "Date Night", "Music"],
 ] as const;
-
-const rotatingPhrases = [
-  "the latest food spots...",
-  "events this weekend...",
-  "chill vibes...",
-] as const;
-
-const TYPING_SPEED_MS = 70;
-const DELETING_SPEED_MS = 40;
-const HOLD_MS = 1400;
 
 // ─── types ────────────────────────────────────────────────────────────────────
 
@@ -244,9 +236,9 @@ function SearchBarShell({
         type="button"
         aria-label="Open filters"
         onClick={onFilterClick}
-        whileHover={{ scale: 1.08, backgroundColor: "rgba(0,0,0,0.06)" }}
+        whileHover={{ scale: 1.08 }}
         whileTap={{ scale: 0.94 }}
-        className="flex-none rounded-full p-2 text-stone-600 transition-colors"
+        className="flex-none rounded-full bg-black p-2 text-white"
       >
         <SlidersHorizontal className="h-[18px] w-[18px]" />
       </motion.button>
@@ -273,32 +265,16 @@ function SearchBarShell({
             : "bg-[#f3f4f8] text-stone-800 hover:bg-stone-200"
         }`}
       >
-        <Search className="h-3.5 w-3.5" strokeWidth={2.25} />
+        <span className="relative flex h-3.5 w-3.5 flex-none items-center justify-center">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-60" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
+        </span>
         <span className="whitespace-nowrap">Happening Now</span>
       </motion.button>
     </motion.div>
   );
 }
 
-// ─── skeleton ─────────────────────────────────────────────────────────────────
-
-function ResultCardSkeleton() {
-  return (
-    <div className="overflow-hidden rounded-2xl bg-white/60 shadow-sm">
-      <div className="grid sm:grid-cols-[160px_minmax(0,1fr)]">
-        <div className="h-[140px] animate-pulse bg-stone-200/80 sm:h-full" />
-        <div className="flex flex-col gap-3 p-4">
-          <div className="h-4 w-2/3 animate-pulse rounded-md bg-stone-200" />
-          <div className="h-3 w-1/3 animate-pulse rounded-md bg-stone-200" />
-          <div className="space-y-2 mt-1">
-            <div className="h-3 w-full animate-pulse rounded bg-stone-100" />
-            <div className="h-3 w-5/6 animate-pulse rounded bg-stone-100" />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ─── result card ──────────────────────────────────────────────────────────────
 
@@ -386,12 +362,10 @@ function Landing() {
   const location = useLocation();
   const [query, setQuery] = useState("");
   const [selectedChips, setSelectedChips] = useState<string[]>([]);
-  const [authOpen, setAuthOpen] = useState(false);
-  const [phraseIndex, setPhraseIndex] = useState(0);
-  const [typedText, setTypedText] = useState("");
-  const [isDeleting, setIsDeleting] = useState(false);
   const [chatTurns, setChatTurns] = useState<ChatTurn[]>([]);
   const { isFavorite, toggle: toggleFavorite } = useFavorites();
+  const { user } = useAuth();
+  const { promptSignIn } = useAuthPrompt();
   const [selectedEvent, setSelectedEvent] = useState<SearchEvent | null>(null);
   const [transitionPhase, setTransitionPhase] =
     useState<TransitionPhase>("idle");
@@ -408,40 +382,12 @@ function Landing() {
   });
   const transitionTimeouts = useRef<number[]>([]);
 
-  const currentPhrase = rotatingPhrases[phraseIndex];
   const showResults = chatTurns.length > 0;
   const latestTurn = chatTurns.at(-1) ?? null;
   const filteredEvents = latestTurn?.results ?? [];
   const isDockingComposer = transitionPhase !== "idle";
   const showChatShell = transitionPhase === "chat" || transitionPhase === "map";
   const showMapPanel = transitionPhase === "map";
-
-  // Typewriter
-  useEffect(() => {
-    let id: number;
-    if (!isDeleting && typedText === currentPhrase) {
-      id = window.setTimeout(() => setIsDeleting(true), HOLD_MS);
-      return () => window.clearTimeout(id);
-    }
-    if (isDeleting && typedText === "") {
-      id = window.setTimeout(() => {
-        setIsDeleting(false);
-        setPhraseIndex((i) => (i + 1) % rotatingPhrases.length);
-      }, 0);
-      return () => window.clearTimeout(id);
-    }
-    id = window.setTimeout(
-      () => {
-        setTypedText(
-          isDeleting
-            ? currentPhrase.slice(0, typedText.length - 1)
-            : currentPhrase.slice(0, typedText.length + 1),
-        );
-      },
-      isDeleting ? DELETING_SPEED_MS : TYPING_SPEED_MS,
-    );
-    return () => window.clearTimeout(id);
-  }, [currentPhrase, isDeleting, typedText]);
 
   useEffect(
     () => () => {
@@ -509,6 +455,7 @@ function Landing() {
   ) => {
     const trimmed = nextPrompt.trim();
     if (!trimmed) return;
+    if (!user) { promptSignIn(); return; }
     transitionTimeouts.current.forEach((id) => window.clearTimeout(id));
     transitionTimeouts.current = [];
     setHappeningNowActive(false);
@@ -567,6 +514,7 @@ function Landing() {
   const handleSearchSubmit = () => submitPrompt(query, "search");
 
   const handleHappeningNowClick = () => {
+    if (!user) { promptSignIn(); return; }
     transitionTimeouts.current.forEach((id) => window.clearTimeout(id));
     transitionTimeouts.current = [];
     const turnId = Date.now();
@@ -613,7 +561,6 @@ function Landing() {
       {/* Always-present background orbs */}
       <FloatingOrbs />
 
-      <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
       <FilterModal
         open={filterOpen}
         onClose={() => setFilterOpen(false)}
@@ -682,15 +629,7 @@ function Landing() {
                           className="max-w-[90%] rounded-[22px] rounded-tl-[6px] bg-[#fff8f0] px-5 py-4 text-[14px] text-stone-700 shadow-[0_8px_24px_rgba(46,36,7,0.07)]"
                         >
                           {turn.isLoading ? (
-                            <>
-                              <p className="text-[14px] leading-6 text-stone-400 italic">
-                                {turn.phase ?? "Searching events..."}
-                              </p>
-                              <div className="mt-3 space-y-2.5">
-                                <ResultCardSkeleton />
-                                <ResultCardSkeleton />
-                              </div>
-                            </>
+                            <LoadingSpinner size="sm" />
                           ) : turn.error ? (
                             <p className="text-[14px] leading-6 text-red-500">
                               {turn.error}
@@ -914,16 +853,6 @@ function Landing() {
                 ))}
               </motion.div>
 
-              {/* Typewriter hint */}
-              <motion.p
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.55 }}
-                className="mt-20 text-[13px] text-stone-500 font-sans"
-              >
-                Try: <span className="text-stone-700">{typedText}</span>
-                <span className="ml-0.5 inline-block h-[0.85em] w-[1.5px] translate-y-[0.1em] animate-pulse bg-stone-600 align-baseline" />
-              </motion.p>
             </div>
           </motion.div>
         )}

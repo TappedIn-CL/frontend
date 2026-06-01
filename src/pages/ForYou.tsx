@@ -1,12 +1,15 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import EventCard from '../components/EventCard'
 import EventOverlay from '../components/EventOverlay'
 import FloatingOrbs from '../components/FloatingOrbs'
+import LoadingSpinner from '../components/LoadingSpinner'
 import { fetchAllEvents, fetchForYouEvents, type DbEvent } from '../services/eventsApi'
 import { useFavorites } from '../context/FavoritesContext'
 import { useAuth } from '../context/AuthContext'
+import { useAuthPrompt } from '../context/AuthPromptContext'
 
 type Card = DbEvent
 
@@ -131,7 +134,16 @@ function ForYou() {
   const [error, setError] = useState<string | null>(null)
   const [selectedCard, setSelectedCard] = useState<Card | null>(null)
 
-  useAuth()
+  const { user, isLoading: authLoading } = useAuth()
+  const { promptSignIn } = useAuthPrompt()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigate('/', { replace: true })
+      promptSignIn()
+    }
+  }, [authLoading, user, navigate, promptSignIn])
 
   useEffect(() => {
     Promise.all([fetchForYouEvents(), fetchAllEvents()])
@@ -156,6 +168,17 @@ function ForYou() {
     { title: 'Popular Events In Los Angeles', cards: chunk(Math.floor((allEvents.length * 2) / 3)) },
   ]
 
+  if (loading) {
+    return (
+      <div className="relative min-h-screen z-1 flex items-center justify-center">
+        <FloatingOrbs />
+        <div className="relative z-10">
+          <LoadingSpinner size="lg" label="Loading events…" />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="relative min-h-screen z-1">
       <FloatingOrbs />
@@ -173,7 +196,7 @@ function ForYou() {
             cards={section.cards}
             isLast={idx === sections.length - 1}
             onCardSelect={setSelectedCard}
-            loading={loading}
+            loading={false}
             index={idx}
           />
         ))}

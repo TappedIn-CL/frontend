@@ -37,17 +37,35 @@ export type DbEvent = {
 
 const LA_CENTER = { lat: 34.05, lng: -118.3 }
 
+/** Postgres stores scraped event times as naive UTC; treat missing offsets as UTC. */
+export function parseUtcIso(iso: string | null): Date | null {
+  if (!iso) return null
+  const trimmed = iso.trim().replace(' ', 'T')
+  if (!trimmed) return null
+
+  if (/[zZ]$/.test(trimmed) || /[+-]\d{2}:\d{2}$/.test(trimmed)) {
+    const d = new Date(trimmed)
+    return Number.isNaN(d.getTime()) ? null : d
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const d = new Date(`${trimmed}T00:00:00Z`)
+    return Number.isNaN(d.getTime()) ? null : d
+  }
+
+  const d = new Date(`${trimmed}Z`)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
 export function formatDate(iso: string | null): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  if (isNaN(d.getTime())) return ''
+  const d = parseUtcIso(iso)
+  if (!d) return ''
   return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`
 }
 
 export function formatTime(iso: string | null): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  if (isNaN(d.getTime())) return ''
+  const d = parseUtcIso(iso)
+  if (!d) return ''
   const h = d.getHours()
   const m = d.getMinutes()
   const ampm = h >= 12 ? 'PM' : 'AM'

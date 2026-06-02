@@ -42,6 +42,21 @@ export async function fetchFriendGoingTo(userId: string): Promise<string[]> {
   return data?.going_to_events ?? []
 }
 
+export async function fetchFriendsGoingMap(): Promise<Map<string, FriendUser[]>> {
+  const friends = await fetchFriends()
+  if (friends.length === 0) return new Map()
+  const goingLists = await Promise.all(friends.map((f) => fetchFriendGoingTo(f.id).then((ids) => ({ friend: f, ids }))))
+  const map = new Map<string, FriendUser[]>()
+  for (const { friend, ids } of goingLists) {
+    for (const eventId of ids) {
+      const existing = map.get(eventId) ?? []
+      existing.push(friend)
+      map.set(eventId, existing)
+    }
+  }
+  return map
+}
+
 export async function fetchUserProfile(userId: string): Promise<{
   id: string
   username: string | null

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Calendar as CalendarIcon, Camera, CheckCircle2, ChevronLeft, ChevronRight, Heart, LogOut, Pencil, Search, UserPlus, Users } from 'lucide-react'
+import { Calendar as CalendarIcon, Camera, CheckCircle2, ChevronLeft, ChevronRight, Heart, LogOut, Pencil, Search, Settings, UserPlus, Users } from 'lucide-react'
 import EventCard from '../components/EventCard'
 import EventOverlay, { type EventOverlayEvent } from '../components/EventOverlay'
 import { useAuth } from '../context/AuthContext'
@@ -10,6 +10,7 @@ import { useFavorites } from '../context/FavoritesContext'
 import { colors, textStyles } from '../styles/tokens'
 import type { UserProfile, UserProfilePatch } from '../services/userApi'
 import { uploadAvatar, fetchGoingTo, getGoogleCalendarAuthUrl } from '../services/userApi'
+import { applyRailImages } from '../lib/categoryEventImages'
 import { fetchEventsByIds, type DbEvent } from '../services/eventsApi'
 import {
   fetchFriends, fetchFriendRequests, sendFriendRequest,
@@ -76,7 +77,9 @@ function Profile() {
     const ids = [...favorites]
     if (ids.length === 0) { setFavoriteEvents([]); return }
     let cancelled = false
-    void fetchEventsByIds(ids).then((events) => { if (!cancelled) setFavoriteEvents(events) })
+    void fetchEventsByIds(ids).then((events) => {
+      if (!cancelled) setFavoriteEvents(applyRailImages(events))
+    })
     return () => { cancelled = true }
   }, [favorites])
 
@@ -91,7 +94,7 @@ function Profile() {
     if (ids.length === 0) { setGoingToEvents([]) }
     else {
       const events = await fetchEventsByIds(ids)
-      setGoingToEvents(events)
+      setGoingToEvents(applyRailImages(events))
     }
     setGoingToReady(true)
   }, [])
@@ -128,7 +131,7 @@ function Profile() {
   }
 
   return (
-    <div className="relative min-h-screen pb-24">
+    <div className="relative min-h-screen pb-32">
 
       {/* Hero card */}
       <motion.div
@@ -151,27 +154,12 @@ function Profile() {
         />
       </motion.div>
 
-      {/* Tab row */}
-      <motion.div
-        className="mx-10 mt-6"
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] as [number, number, number, number], delay: 0.1 }}
-      >
-        <div className="flex items-center gap-3 pb-4 border-b" style={{ borderColor: colors.warmBorder }}>
-          <TabPill active={tab === 'favorites'} onClick={() => setTab('favorites')} label="Favorites" />
-          <TabPill active={tab === 'calendar'} onClick={() => setTab('calendar')} label="Calendar" />
-          <TabPill active={tab === 'friends'} onClick={() => setTab('friends')} label="Friends" />
-          <TabPill active={tab === 'settings'} onClick={() => setTab('settings')} label="Settings" />
-        </div>
-      </motion.div>
-
       {/* Content */}
       <motion.div
         className="mx-10 mt-8"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number], delay: 0.18 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number], delay: 0.1 }}
       >
         {tab === 'favorites' && (
           <FavoritesGrid
@@ -203,6 +191,9 @@ function Profile() {
       {selectedEvent && (
         <EventOverlay event={selectedEvent} onClose={() => setSelectedEvent(null)} />
       )}
+
+      {/* Bottom nav */}
+      <ProfileBottomNav active={tab} onChange={setTab} />
     </div>
   )
 }
@@ -422,6 +413,52 @@ function TabPill({ active, onClick, label }: { active: boolean; onClick: () => v
     >
       {label}
     </motion.button>
+  )
+}
+
+const NAV_ITEMS: { tab: MainTab; label: string; Icon: React.FC<React.SVGProps<SVGSVGElement>> }[] = [
+  { tab: 'favorites', label: 'Favorites', Icon: Heart },
+  { tab: 'calendar',  label: 'Calendar',  Icon: CalendarIcon },
+  { tab: 'friends',   label: 'Friends',   Icon: Users },
+  { tab: 'settings',  label: 'Settings',  Icon: Settings },
+]
+
+function ProfileBottomNav({ active, onChange }: { active: MainTab; onChange: (t: MainTab) => void }) {
+  return (
+    <div className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-stone-100 shadow-[0_-4px_24px_rgba(0,0,0,0.06)]">
+      <div className="flex items-stretch justify-around px-2 pb-safe">
+        {NAV_ITEMS.map(({ tab, label, Icon }) => {
+          const isActive = active === tab
+          return (
+            <motion.button
+              key={tab}
+              type="button"
+              onClick={() => onChange(tab)}
+              whileTap={{ scale: 0.92 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 22 }}
+              className="relative flex flex-col items-center justify-center gap-1 flex-1 py-3 cursor-pointer"
+            >
+              {/* Active bar */}
+              <div
+                className="absolute top-0 h-[2px] w-8 rounded-full transition-all duration-200"
+                style={{ background: isActive ? '#000' : 'transparent' }}
+              />
+              <Icon
+                className="h-5.5 w-5.5 transition-colors duration-150"
+                strokeWidth={isActive ? 2.5 : 1.75}
+                style={{ color: isActive ? '#000' : '#a8a29e' }}
+              />
+              <span
+                className="text-[11px] font-sans transition-colors duration-150"
+                style={{ color: isActive ? '#000' : '#a8a29e', fontWeight: isActive ? 600 : 400 }}
+              >
+                {label}
+              </span>
+            </motion.button>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 
@@ -879,9 +916,17 @@ function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
     ? (
       <div className="flex flex-wrap gap-2 mt-1">
         {current.map((i) => (
-          <span key={i} className="text-[13px] rounded-[46px] px-4 py-1 font-sans"
+          <span key={i} className="flex items-center gap-1 text-[13px] rounded-[46px] pl-4 pr-2 py-1 font-sans"
             style={{ background: colors.interestPillBg, color: colors.interestPillText }}>
             {i}
+            <button
+              type="button"
+              onClick={async () => { setSaving(true); await onSave(current.filter((x) => x !== i)); setSaving(false) }}
+              className="ml-0.5 leading-none cursor-pointer hover:opacity-60 transition text-[15px]"
+              aria-label={`Remove ${i}`}
+            >
+              ×
+            </button>
           </span>
         ))}
       </div>

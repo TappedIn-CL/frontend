@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react'
-import { Bookmark, Calendar, ChevronLeft, Mail, MapPin, Share2, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Bookmark, Calendar, CalendarCheck, CalendarPlus, ChevronLeft, Mail, MapPin, Share2, X } from 'lucide-react'
 import { Star } from 'lucide-react'
 import api from '../api'
+import { formatDate, formatTime } from '../services/eventsApi'
+import { useGoingTo } from '../context/GoingToContext'
+import { getGoogleCalendarAuthUrl } from '../services/userApi'
+
+type FriendUser = { id: string; username: string | null; avatar_url: string | null }
 
 export type EventOverlayEvent = {
   id?: string | number
@@ -14,6 +19,7 @@ export type EventOverlayEvent = {
   description?: string
   vibe_tags?: string[]
   special_tags?: string[]
+  friendsGoing?: FriendUser[]
 }
 
 type FullEventData = EventOverlayEvent & {
@@ -41,7 +47,13 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
       .get<FullEventData>(`/events/${event.id}`)
       .then(({ data }) => {
         if (data && typeof data === 'object') {
-          setFullData((prev) => ({ ...prev, ...data }))
+          const normalized = { ...data }
+          // Backend may return raw ISO strings — reformat them so they display cleanly
+          if (normalized.date && normalized.date.includes('T')) {
+            normalized.time = formatTime(normalized.date)
+            normalized.date = formatDate(normalized.date)
+          }
+          setFullData((prev) => ({ ...prev, ...normalized }))
         }
       })
       .catch(() => {
@@ -51,6 +63,35 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
 
   const [street, cityState] = splitAddress(fullData.address)
   const description = fullData.longDescription ?? fullData.description
+
+  const { isGoing, toggle, syncErrors } = useGoingTo()
+  const eventId = fullData.id != null ? String(fullData.id) : undefined
+  const going = eventId ? isGoing(eventId) : false
+  const syncError = eventId ? syncErrors[eventId] : undefined
+  const syncErrorMessage =
+    syncError === 'needs_reconnect'
+      ? 'Added to TappedIn, but reconnect Google Calendar to sync it.'
+      : syncError === 'missing_time'
+        ? "Added to TappedIn — this event has no start time, so it wasn't added to your calendar."
+        : syncError
+          ? "Added to TappedIn, but we couldn't sync it to Google Calendar."
+          : undefined
+
+  // Transient success banner. We watch `going` transitioning from false → true
+  // for the current event; if no syncError is set within the same render pass,
+  // show "Added to your calendar" for 3 seconds. Comparing against a ref avoids
+  // firing on the initial mount when going may already be true from prior state.
+  const [recentlyAdded, setRecentlyAdded] = useState(false)
+  const prevGoingRef = useRef<boolean>(going)
+  useEffect(() => {
+    if (going && !prevGoingRef.current && !syncError) {
+      setRecentlyAdded(true)
+      const timer = setTimeout(() => setRecentlyAdded(false), 3000)
+      prevGoingRef.current = going
+      return () => clearTimeout(timer)
+    }
+    prevGoingRef.current = going
+  }, [going, syncError])
 
   return (
     <div
@@ -89,8 +130,64 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
               <h2 className="font-[Geist,Inter,sans-serif] text-[2rem] font-bold leading-tight text-black md:text-[2.5rem]">
                 {fullData.name}
               </h2>
-              <Bookmark className="mt-1 h-9 w-9 shrink-0 stroke-[#1E1E1E]" strokeWidth={2.5} />
+              <div className="mt-1 flex shrink-0 items-center gap-2">
+                {eventId && (
+                  <button
+                    type="button"
+                    onClick={() => toggle(eventId)}
+                    aria-label={going ? 'Remove from calendar' : 'Add to calendar'}
+                    aria-pressed={going}
+                    className="rounded-full p-1 transition hover:bg-stone-100"
+                  >
+                    {going ? (
+                      <CalendarCheck className="h-9 w-9 stroke-[#f6ad23]" strokeWidth={2.5} />
+                    ) : (
+                      <CalendarPlus className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2.5} />
+                    )}
+                  </button>
+                )}
+                <Bookmark className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2.5} />
+              </div>
             </div>
+
+            {/* Calendar sync success — transient green message that auto-
+                dismisses after 3s. Suppressed if there's any syncError so we
+                don't show conflicting signals. */}
+            {recentlyAdded && !syncErrorMessage && (
+              <p className="-mt-2 text-sm font-medium text-green-600">
+                ✓ Added to your calendar
+              </p>
+            )}
+
+            {/* Calendar sync notice. needs_reconnect is the only reason we can
+                actually fix from here — clicking the link kicks off the same
+                OAuth flow the Settings page button uses. */}
+            {syncErrorMessage && (
+              <p className="-mt-2 text-sm font-medium text-amber-600">
+                {syncError === 'needs_reconnect' ? (
+                  <>
+                    Added to TappedIn, but{' '}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const url = await getGoogleCalendarAuthUrl()
+                          window.location.href = url
+                        } catch {
+                          /* leave the warning; user can retry from Settings */
+                        }
+                      }}
+                      className="cursor-pointer underline underline-offset-2 hover:text-amber-700"
+                    >
+                      reconnect Google Calendar
+                    </button>{' '}
+                    to sync it.
+                  </>
+                ) : (
+                  syncErrorMessage
+                )}
+              </p>
+            )}
 
             {/* Rating */}
             <div className="flex items-center gap-1.5">
@@ -99,6 +196,39 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                 {Math.round(fullData.recommendationScore * 10)}%
               </span>
             </div>
+
+            {/* Friends going */}
+            {(fullData.friendsGoing?.length ?? 0) > 0 && (() => {
+              const friends = fullData.friendsGoing!
+              const visible = friends.slice(0, 4)
+              const count = friends.length
+              return (
+                <div className="flex items-center gap-2.5">
+                  <div className="flex items-center">
+                    {visible.map((f, i) => (
+                      <div
+                        key={f.id}
+                        className="h-7 w-7 rounded-full border-2 border-white overflow-hidden bg-stone-200 shrink-0"
+                        style={{ marginLeft: i === 0 ? 0 : -8 }}
+                      >
+                        {f.avatar_url
+                          ? <img src={f.avatar_url} alt={f.username ?? ''} className="h-full w-full object-cover" />
+                          : <div className="h-full w-full flex items-center justify-center text-[9px] font-bold text-stone-500">{(f.username ?? '?')[0].toUpperCase()}</div>
+                        }
+                      </div>
+                    ))}
+                    {count > 4 && (
+                      <div className="h-7 w-7 rounded-full border-2 border-white bg-stone-200 shrink-0 flex items-center justify-center -ml-2">
+                        <span className="text-[9px] font-bold text-stone-600">+{count - 4}</span>
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-[0.95rem] font-medium text-stone-600">
+                    {count === 1 ? '1 friend going' : `${count} friends going`}
+                  </span>
+                </div>
+              )
+            })()}
 
             {/* Vibe + Special tags */}
             {((fullData.vibe_tags?.length ?? 0) > 0 || (fullData.special_tags?.length ?? 0) > 0) && (

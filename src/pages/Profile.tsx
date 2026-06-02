@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import LoadingSpinner from '../components/LoadingSpinner'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Camera, ChevronLeft, ChevronRight, Heart, LogOut, Pencil, Search, UserPlus, Users } from 'lucide-react'
+import { Calendar as CalendarIcon, Camera, CheckCircle2, ChevronLeft, ChevronRight, Heart, LogOut, Pencil, Search, Settings, UserPlus, Users } from 'lucide-react'
 import EventCard from '../components/EventCard'
 import EventOverlay, { type EventOverlayEvent } from '../components/EventOverlay'
 import { useAuth } from '../context/AuthContext'
 import { useFavorites } from '../context/FavoritesContext'
 import { colors, textStyles } from '../styles/tokens'
 import type { UserProfile, UserProfilePatch } from '../services/userApi'
-import { uploadAvatar, fetchGoingTo } from '../services/userApi'
+import { uploadAvatar, fetchGoingTo, getGoogleCalendarAuthUrl } from '../services/userApi'
+import { applyRailImages } from '../lib/categoryEventImages'
 import { fetchEventsByIds, type DbEvent } from '../services/eventsApi'
 import {
   fetchFriends, fetchFriendRequests, sendFriendRequest,
@@ -45,9 +46,28 @@ const LA_NEIGHBORHOODS = [
 function Profile() {
   const [tab, setTab] = useState<MainTab>('favorites')
   const [selectedEvent, setSelectedEvent] = useState<EventOverlayEvent | null>(null)
+  const [justConnectedGcal, setJustConnectedGcal] = useState(false)
   const navigate = useNavigate()
-  const { user, profile, isProfileLoading, patchProfile, signOut } = useAuth()
+  const location = useLocation()
+  const { user, profile, isProfileLoading, patchProfile, refreshProfile, signOut } = useAuth()
   const { favorites, toggle, isFavorite } = useFavorites()
+
+  // Handle Google Calendar OAuth redirect-back. Backend redirects to
+  // /profile?google=connected after storing the refresh token; we switch the
+  // user to the Settings tab where the connection state lives, refresh the
+  // profile so google_calendar_connected flips to true, then strip the query
+  // param so a page refresh doesn't re-trigger the toast.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    if (params.get('google') !== 'connected') return
+    setTab('settings')
+    setJustConnectedGcal(true)
+    void refreshProfile()
+    navigate(location.pathname, { replace: true })
+    const timer = setTimeout(() => setJustConnectedGcal(false), 4000)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const username = profile?.username ?? user?.email?.split('@')[0] ?? 'Username'
 
@@ -57,7 +77,9 @@ function Profile() {
     const ids = [...favorites]
     if (ids.length === 0) { setFavoriteEvents([]); return }
     let cancelled = false
-    void fetchEventsByIds(ids).then((events) => { if (!cancelled) setFavoriteEvents(events) })
+    void fetchEventsByIds(ids).then((events) => {
+      if (!cancelled) setFavoriteEvents(applyRailImages(events))
+    })
     return () => { cancelled = true }
   }, [favorites])
 
@@ -72,7 +94,7 @@ function Profile() {
     if (ids.length === 0) { setGoingToEvents([]) }
     else {
       const events = await fetchEventsByIds(ids)
-      setGoingToEvents(events)
+      setGoingToEvents(applyRailImages(events))
     }
     setGoingToReady(true)
   }, [])
@@ -109,7 +131,7 @@ function Profile() {
   }
 
   return (
-    <div className="relative min-h-screen pb-24">
+    <div className="relative min-h-screen pb-32">
 
       {/* Hero card */}
       <motion.div
@@ -132,27 +154,12 @@ function Profile() {
         />
       </motion.div>
 
-      {/* Tab row */}
-      <motion.div
-        className="mx-10 mt-6"
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] as [number, number, number, number], delay: 0.1 }}
-      >
-        <div className="flex items-center gap-3 pb-4 border-b" style={{ borderColor: colors.warmBorder }}>
-          <TabPill active={tab === 'favorites'} onClick={() => setTab('favorites')} label="Favorites" />
-          <TabPill active={tab === 'calendar'} onClick={() => setTab('calendar')} label="Calendar" />
-          <TabPill active={tab === 'friends'} onClick={() => setTab('friends')} label="Friends" />
-          <TabPill active={tab === 'settings'} onClick={() => setTab('settings')} label="Settings" />
-        </div>
-      </motion.div>
-
       {/* Content */}
       <motion.div
         className="mx-10 mt-8"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number], delay: 0.18 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number], delay: 0.1 }}
       >
         {tab === 'favorites' && (
           <FavoritesGrid
@@ -176,6 +183,7 @@ function Profile() {
             profile={profile}
             isLoading={isProfileLoading}
             onPatch={patchProfile}
+            justConnectedGcal={justConnectedGcal}
           />
         )}
       </motion.div>
@@ -183,6 +191,9 @@ function Profile() {
       {selectedEvent && (
         <EventOverlay event={selectedEvent} onClose={() => setSelectedEvent(null)} />
       )}
+
+      {/* Bottom nav */}
+      <ProfileBottomNav active={tab} onChange={setTab} />
     </div>
   )
 }
@@ -405,6 +416,52 @@ function TabPill({ active, onClick, label }: { active: boolean; onClick: () => v
   )
 }
 
+const NAV_ITEMS: { tab: MainTab; label: string; Icon: React.FC<React.SVGProps<SVGSVGElement>> }[] = [
+  { tab: 'favorites', label: 'Favorites', Icon: Heart },
+  { tab: 'calendar',  label: 'Calendar',  Icon: CalendarIcon },
+  { tab: 'friends',   label: 'Friends',   Icon: Users },
+  { tab: 'settings',  label: 'Settings',  Icon: Settings },
+]
+
+function ProfileBottomNav({ active, onChange }: { active: MainTab; onChange: (t: MainTab) => void }) {
+  return (
+    <div className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-stone-100 shadow-[0_-4px_24px_rgba(0,0,0,0.06)]">
+      <div className="flex items-stretch justify-around px-2 pb-safe">
+        {NAV_ITEMS.map(({ tab, label, Icon }) => {
+          const isActive = active === tab
+          return (
+            <motion.button
+              key={tab}
+              type="button"
+              onClick={() => onChange(tab)}
+              whileTap={{ scale: 0.92 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 22 }}
+              className="relative flex flex-col items-center justify-center gap-1 flex-1 py-3 cursor-pointer"
+            >
+              {/* Active bar */}
+              <div
+                className="absolute top-0 h-[2px] w-8 rounded-full transition-all duration-200"
+                style={{ background: isActive ? '#000' : 'transparent' }}
+              />
+              <Icon
+                className="h-5.5 w-5.5 transition-colors duration-150"
+                strokeWidth={isActive ? 2.5 : 1.75}
+                style={{ color: isActive ? '#000' : '#a8a29e' }}
+              />
+              <span
+                className="text-[11px] font-sans transition-colors duration-150"
+                style={{ color: isActive ? '#000' : '#a8a29e', fontWeight: isActive ? 600 : 400 }}
+              >
+                {label}
+              </span>
+            </motion.button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 // ─── Favorites grid ───────────────────────────────────────────────────────────
 
 function FavoritesGrid({
@@ -476,10 +533,12 @@ function PersonalInfoView({
   profile,
   isLoading,
   onPatch,
+  justConnectedGcal,
 }: {
   profile: UserProfile | null
   isLoading: boolean
   onPatch: (patch: UserProfilePatch) => Promise<void>
+  justConnectedGcal: boolean
 }) {
   const [editingField, setEditingField] = useState<string | null>(null)
 
@@ -562,7 +621,84 @@ function PersonalInfoView({
           onCancel={cancel}
           onSave={(v) => save({ interests: v })}
         />
+        <GoogleCalendarSection
+          connected={profile.google_calendar_connected ?? false}
+          justConnected={justConnectedGcal}
+        />
       </div>
+    </div>
+  )
+}
+
+// ─── Google Calendar integration section ──────────────────────────────────────
+
+function GoogleCalendarSection({
+  connected,
+  justConnected,
+}: {
+  connected: boolean
+  justConnected: boolean
+}) {
+  const [redirecting, setRedirecting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const handleConnect = async () => {
+    setRedirecting(true)
+    setError(null)
+    try {
+      const authUrl = await getGoogleCalendarAuthUrl()
+      window.location.href = authUrl
+    } catch (e) {
+      setRedirecting(false)
+      setError(e instanceof Error ? e.message : 'Could not start Google Calendar connection.')
+    }
+  }
+
+  return (
+    <div className="py-5">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-1 min-w-0">
+          <span className="font-bold text-[14px] text-black font-sans leading-tight">Google Calendar</span>
+          <span className="text-[14px] text-stone-600 font-sans">
+            {connected
+              ? 'Events you mark as Going will sync to your Google Calendar.'
+              : 'Connect your Google Calendar so Going events sync automatically.'}
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-4 flex items-center gap-3">
+        {connected ? (
+          <span className="inline-flex items-center gap-2 rounded-full bg-green-50 px-4 py-2 text-[13px] font-semibold text-green-700 font-sans">
+            <CheckCircle2 className="h-4 w-4" />
+            Connected
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void handleConnect()}
+            disabled={redirecting}
+            className="inline-flex items-center gap-2 cursor-pointer rounded-full bg-red-600 px-4 py-3 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60 font-sans"
+          >
+            <CalendarIcon className="h-4 w-4" />
+            {redirecting ? 'Redirecting to Google…' : 'Connect Google Calendar'}
+          </button>
+        )}
+
+        {justConnected && (
+          <motion.span
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-[13px] text-green-700 font-sans"
+          >
+            ✓ Just connected
+          </motion.span>
+        )}
+      </div>
+
+      {error && (
+        <p className="mt-2 text-[12px] text-red-500 font-sans">{error}</p>
+      )}
     </div>
   )
 }
@@ -780,9 +916,17 @@ function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
     ? (
       <div className="flex flex-wrap gap-2 mt-1">
         {current.map((i) => (
-          <span key={i} className="text-[13px] rounded-[46px] px-4 py-1 font-sans"
+          <span key={i} className="flex items-center gap-1 text-[13px] rounded-[46px] pl-4 pr-2 py-1 font-sans"
             style={{ background: colors.interestPillBg, color: colors.interestPillText }}>
             {i}
+            <button
+              type="button"
+              onClick={async () => { setSaving(true); await onSave(current.filter((x) => x !== i)); setSaving(false) }}
+              className="ml-0.5 leading-none cursor-pointer hover:opacity-60 transition text-[15px]"
+              aria-label={`Remove ${i}`}
+            >
+              ×
+            </button>
           </span>
         ))}
       </div>

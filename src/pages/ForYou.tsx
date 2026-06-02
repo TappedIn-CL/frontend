@@ -1,17 +1,40 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import EventCard from '../components/EventCard'
 import EventOverlay from '../components/EventOverlay'
 import FloatingOrbs from '../components/FloatingOrbs'
 import LoadingSpinner from '../components/LoadingSpinner'
+import { applyRailImages } from '../lib/categoryEventImages'
 import { fetchAllEvents, fetchForYouEvents, type DbEvent } from '../services/eventsApi'
+import { fetchFriendsGoingMap } from '../services/friendsApi'
 import { useFavorites } from '../context/FavoritesContext'
 import { useAuth } from '../context/AuthContext'
 import { useAuthPrompt } from '../context/AuthPromptContext'
 
 type Card = DbEvent
+const MAX_EVENTS_PER_ROW = 20
+
+function ScrollButton({
+  direction,
+  onClick,
+}: {
+  direction: 'left' | 'right'
+  onClick: () => void
+}) {
+  const Icon = direction === 'left' ? ChevronLeft : ChevronRight
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={direction === 'left' ? 'Scroll events left' : 'Scroll events right'}
+      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-200 text-stone-700 transition hover:bg-stone-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-500"
+    >
+      <Icon className="h-5 w-5" strokeWidth={2.5} />
+    </button>
+  )
+}
 
 function CardSkeleton() {
   return (
@@ -43,9 +66,10 @@ function Section({
 }) {
   const { isFavorite, toggle } = useFavorites()
   const rowRef = useRef<HTMLDivElement>(null)
+  const visibleCards = cards.slice(0, MAX_EVENTS_PER_ROW)
 
-  const scroll = (dir: 'left' | 'right') => {
-    rowRef.current?.scrollBy({ left: dir === 'right' ? 340 : -340, behavior: 'smooth' })
+  const scrollRow = (dir: 'left' | 'right') => {
+    rowRef.current?.scrollBy({ left: dir === 'right' ? 660 : -660, behavior: 'smooth' })
   }
 
   return (
@@ -62,35 +86,20 @@ function Section({
         >
           {title}
         </h2>
-        <div className="flex items-center gap-1.5">
-          <motion.button
-            type="button"
-            onClick={() => scroll('left')}
-            whileHover={{ scale: 1.1, backgroundColor: 'rgba(0,0,0,0.08)' }}
-            whileTap={{ scale: 0.93 }}
-            transition={{ type: 'spring', stiffness: 340, damping: 20 }}
-            className="flex h-6.25 w-6.25 items-center justify-center rounded-full"
-          >
-            <ChevronLeft className="h-4 w-4 text-stone-700" strokeWidth={2} />
-          </motion.button>
-          <motion.button
-            type="button"
-            onClick={() => scroll('right')}
-            whileHover={{ scale: 1.1, backgroundColor: 'rgba(0,0,0,0.08)' }}
-            whileTap={{ scale: 0.93 }}
-            transition={{ type: 'spring', stiffness: 340, damping: 20 }}
-            className="flex h-6.25 w-6.25 items-center justify-center rounded-full"
-          >
-            <ChevronRight className="h-4 w-4 text-stone-700" strokeWidth={2} />
-          </motion.button>
+        <div className="flex items-center gap-2">
+          <ScrollButton direction="left" onClick={() => scrollRow('left')} />
+          <ScrollButton direction="right" onClick={() => scrollRow('right')} />
         </div>
       </div>
 
-      {/* Card grid */}
-      <div ref={rowRef} className="grid grid-cols-4 gap-8 overflow-x-hidden">
+      {/* Card row */}
+      <div
+        ref={rowRef}
+        className="scrollbar-hide flex snap-x snap-mandatory gap-7.5 overflow-x-auto scroll-smooth pb-2"
+      >
         {loading
           ? Array.from({ length: 4 }).map((_, i) => <CardSkeleton key={i} />)
-          : cards.map((card, i) => {
+          : visibleCards.map((card, i) => {
               const favId = String(card.id)
               return (
                 <motion.div
@@ -104,7 +113,7 @@ function Section({
                   whileHover={{ y: -4, boxShadow: '0 16px 36px rgba(46,36,7,0.12)' }}
                   whileTap={{ scale: 0.98 }}
                   transition={{ type: 'spring', stiffness: 300, damping: 22 }}
-                  className="cursor-pointer rounded-[20px]"
+                  className="shrink-0 snap-start cursor-pointer rounded-[20px]"
                 >
                   <EventCard
                     imageUrl={card.imageUrl}
@@ -116,6 +125,7 @@ function Section({
                     priceLabel={card.priceLabel}
                     liked={isFavorite(favId)}
                     onLikeToggle={() => toggle(favId)}
+                    friendsGoing={card.friendsGoing}
                   />
                 </motion.div>
               )
@@ -146,27 +156,41 @@ function ForYou() {
   }, [authLoading, user, navigate, promptSignIn])
 
   useEffect(() => {
-    Promise.all([fetchForYouEvents(), fetchAllEvents()])
-      .then(([recommended, all]) => {
-        setRecommendedEvents(recommended)
-        setAllEvents(all)
+    Promise.all([fetchForYouEvents(), fetchAllEvents(), fetchFriendsGoingMap().catch(() => new Map())])
+      .then(([recommended, all, friendsMap]) => {
+        const enrich = (e: DbEvent): DbEvent => ({ ...e, friendsGoing: friendsMap.get(String(e.id)) ?? [] })
+        setRecommendedEvents(recommended.map(enrich))
+        setAllEvents(all.map(enrich))
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load events'))
       .finally(() => setLoading(false))
   }, [])
 
-  const chunk = (offset: number, count = 4): Card[] =>
-    Array.from(
-      { length: Math.min(count, allEvents.length) },
-      (_, i) => allEvents[(offset + i) % allEvents.length],
-    )
+  const sections = useMemo(() => {
+    const chunk = (offset: number, count = MAX_EVENTS_PER_ROW): Card[] =>
+      Array.from(
+        { length: Math.min(count, allEvents.length) },
+        (_, i) => allEvents[(offset + i) % allEvents.length],
+      )
 
-  const sections = [
-    { title: 'Happening Now',                cards: chunk(0) },
-    { title: 'Recommended for you',          cards: recommendedEvents.length > 0 ? recommendedEvents.slice(0, 4) : chunk(0) },
-    { title: 'Recently Posted Events',       cards: chunk(Math.floor(allEvents.length / 3)) },
-    { title: 'Popular Events In Los Angeles', cards: chunk(Math.floor((allEvents.length * 2) / 3)) },
-  ]
+    return [
+      { title: 'Happening Now', cards: applyRailImages(chunk(0)) },
+      {
+        title: 'Recommended for you',
+        cards: applyRailImages(
+          recommendedEvents.length > 0 ? recommendedEvents.slice(0, MAX_EVENTS_PER_ROW) : chunk(0),
+        ),
+      },
+      {
+        title: 'Recently Posted Events',
+        cards: applyRailImages(chunk(Math.floor(allEvents.length / 3))),
+      },
+      {
+        title: 'Popular Events In Los Angeles',
+        cards: applyRailImages(chunk(Math.floor((allEvents.length * 2) / 3))),
+      },
+    ]
+  }, [allEvents, recommendedEvents])
 
   if (loading) {
     return (

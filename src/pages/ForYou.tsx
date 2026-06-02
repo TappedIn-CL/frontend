@@ -1,11 +1,12 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import EventCard from '../components/EventCard'
 import EventOverlay from '../components/EventOverlay'
 import FloatingOrbs from '../components/FloatingOrbs'
 import LoadingSpinner from '../components/LoadingSpinner'
+import { applyRailImages } from '../lib/categoryEventImages'
 import { fetchAllEvents, fetchForYouEvents, type DbEvent } from '../services/eventsApi'
 import { useFavorites } from '../context/FavoritesContext'
 import { useAuth } from '../context/AuthContext'
@@ -155,18 +156,31 @@ function ForYou() {
       .finally(() => setLoading(false))
   }, [])
 
-  const chunk = (offset: number, count = 4): Card[] =>
-    Array.from(
-      { length: Math.min(count, allEvents.length) },
-      (_, i) => allEvents[(offset + i) % allEvents.length],
-    )
+  const sections = useMemo(() => {
+    const chunk = (offset: number, count = 4): Card[] =>
+      Array.from(
+        { length: Math.min(count, allEvents.length) },
+        (_, i) => allEvents[(offset + i) % allEvents.length],
+      )
 
-  const sections = [
-    { title: 'Happening Now',                cards: chunk(0) },
-    { title: 'Recommended for you',          cards: recommendedEvents.length > 0 ? recommendedEvents.slice(0, 4) : chunk(0) },
-    { title: 'Recently Posted Events',       cards: chunk(Math.floor(allEvents.length / 3)) },
-    { title: 'Popular Events In Los Angeles', cards: chunk(Math.floor((allEvents.length * 2) / 3)) },
-  ]
+    return [
+      { title: 'Happening Now', cards: applyRailImages(chunk(0)) },
+      {
+        title: 'Recommended for you',
+        cards: applyRailImages(
+          recommendedEvents.length > 0 ? recommendedEvents.slice(0, 4) : chunk(0),
+        ),
+      },
+      {
+        title: 'Recently Posted Events',
+        cards: applyRailImages(chunk(Math.floor(allEvents.length / 3))),
+      },
+      {
+        title: 'Popular Events In Los Angeles',
+        cards: applyRailImages(chunk(Math.floor((allEvents.length * 2) / 3))),
+      },
+    ]
+  }, [allEvents, recommendedEvents])
 
   if (loading) {
     return (

@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 import EventOverlay, { type EventOverlayEvent } from '../components/EventOverlay'
 import { colors, textStyles } from '../styles/tokens'
 import { fetchFriendGoingTo, fetchUserProfile } from '../services/friendsApi'
+import { applyRailImages } from '../lib/categoryEventImages'
 import { fetchEventsByIds, type DbEvent } from '../services/eventsApi'
 
 const DOW_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -60,7 +61,7 @@ function FriendCalendar() {
       setFriendProfile(profile)
       if (ids.length > 0) {
         const events = await fetchEventsByIds(ids)
-        setGoingToEvents(events)
+        setGoingToEvents(applyRailImages(events))
       } else {
         setGoingToEvents([])
       }

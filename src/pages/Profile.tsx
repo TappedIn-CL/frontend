@@ -10,6 +10,7 @@ import { useFavorites } from '../context/FavoritesContext'
 import { colors, textStyles } from '../styles/tokens'
 import type { UserProfile, UserProfilePatch } from '../services/userApi'
 import { uploadAvatar, fetchGoingTo, getGoogleCalendarAuthUrl } from '../services/userApi'
+import { applyRailImages } from '../lib/categoryEventImages'
 import { fetchEventsByIds, type DbEvent } from '../services/eventsApi'
 import {
   fetchFriends, fetchFriendRequests, sendFriendRequest,
@@ -76,7 +77,9 @@ function Profile() {
     const ids = [...favorites]
     if (ids.length === 0) { setFavoriteEvents([]); return }
     let cancelled = false
-    void fetchEventsByIds(ids).then((events) => { if (!cancelled) setFavoriteEvents(events) })
+    void fetchEventsByIds(ids).then((events) => {
+      if (!cancelled) setFavoriteEvents(applyRailImages(events))
+    })
     return () => { cancelled = true }
   }, [favorites])
 
@@ -91,7 +94,7 @@ function Profile() {
     if (ids.length === 0) { setGoingToEvents([]) }
     else {
       const events = await fetchEventsByIds(ids)
-      setGoingToEvents(events)
+      setGoingToEvents(applyRailImages(events))
     }
     setGoingToReady(true)
   }, [])

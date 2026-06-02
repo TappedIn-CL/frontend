@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { ArrowLeft, ChevronLeft, ChevronRight, Users } from 'lucide-react'
 import { motion } from 'framer-motion'
 import EventOverlay, { type EventOverlayEvent } from '../components/EventOverlay'
@@ -56,6 +56,7 @@ function getStartTime(time: string): string {
 function FriendCalendar() {
   const { userId } = useParams<{ userId: string }>()
   const navigate = useNavigate()
+  const { state: routeState } = useLocation()
 
   const [friendProfile, setFriendProfile] = useState<{
     username: string | null; avatar_url: string | null; is_friend: boolean
@@ -65,11 +66,14 @@ function FriendCalendar() {
   const [error, setError] = useState('')
 
   const [selectedEvent, setSelectedEvent] = useState<EventOverlayEvent | null>(null)
-  const [selectedDay, setSelectedDay] = useState<string | null>(null)
+  const [selectedDay, setSelectedDay] = useState<string | null>(
+    (routeState as { dateKey?: string } | null)?.dateKey ?? null
+  )
 
   const today = new Date()
-  const [viewYear, setViewYear] = useState(today.getFullYear())
-  const [viewMonth, setViewMonth] = useState(today.getMonth())
+  const initialDate = (routeState as { dateKey?: string } | null)?.dateKey
+  const [viewYear, setViewYear] = useState(initialDate ? parseInt(initialDate.slice(0, 4)) : today.getFullYear())
+  const [viewMonth, setViewMonth] = useState(initialDate ? parseInt(initialDate.slice(5, 7)) - 1 : today.getMonth())
 
   const load = useCallback(async () => {
     if (!userId) return
@@ -138,7 +142,7 @@ function FriendCalendar() {
     ?? `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(displayName)}`
 
   return (
-    <div className="min-h-screen bg-white pb-24">
+    <div className="min-h-screen pb-24">
       <div className="mx-10 mt-8">
         {/* Back button */}
         <button

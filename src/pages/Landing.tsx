@@ -12,6 +12,7 @@ import { useFavorites } from "../context/FavoritesContext";
 import { useAuth } from "../context/AuthContext";
 import { useAuthPrompt } from "../context/AuthPromptContext";
 import { runAgentSearch } from "../features/search/agentSearch";
+import { applyRailImages } from "../lib/categoryEventImages";
 import { mockEvents } from "../data/mockEvents";
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -29,6 +30,7 @@ const VIBE_CHIPS = [
 type SearchEvent = {
   id: string;
   imageUrl?: string;
+  imageVariant?: number;
   name: string;
   recommendationScore: number;
   time: string;
@@ -446,7 +448,10 @@ function Landing() {
 
   const runMockSearch = (searchQuery: string): Promise<SearchEvent[]> =>
     new Promise((resolve) =>
-      setTimeout(() => resolve(getFilteredEvents(searchQuery)), 400),
+      setTimeout(
+        () => resolve(applyRailImages(getFilteredEvents(searchQuery))),
+        400,
+      ),
     );
 
   const submitPrompt = async (
@@ -494,7 +499,12 @@ function Landing() {
           setChatTurns((prev) =>
             prev.map((t) =>
               t.id === turnId
-                ? { ...t, results, isLoading: false, phase: undefined }
+                ? {
+                    ...t,
+                    results: applyRailImages(results),
+                    isLoading: false,
+                    phase: undefined,
+                  }
                 : t,
             ),
           ),

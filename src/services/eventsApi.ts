@@ -27,6 +27,7 @@ export type DbEvent = {
   vibe_tags: string[]
   tags: string[]
   imageUrl?: string
+  imageVariant?: number
   recommendationScore: number
   coords: { lat: number; lng: number }
   marker: { top: string; left: string }

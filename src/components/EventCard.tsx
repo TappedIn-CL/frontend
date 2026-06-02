@@ -1,5 +1,7 @@
 import { Heart } from 'lucide-react'
 import { motion } from 'framer-motion'
+import { useEffect, useState } from 'react'
+import { CATEGORY_PLACEHOLDER_FALLBACK } from '../lib/categoryEventImages'
 
 export type EventCardProps = {
   imageUrl?: string
@@ -25,6 +27,11 @@ export default function EventCard({
   onLikeToggle,
 }: EventCardProps) {
   const scorePercent = `${Math.round(recommendationScore * 10)}%`
+  const [imgSrc, setImgSrc] = useState(imageUrl)
+
+  useEffect(() => {
+    setImgSrc(imageUrl)
+  }, [imageUrl])
 
   return (
     <div
@@ -33,11 +40,16 @@ export default function EventCard({
     >
       {/* Image */}
       <div className="absolute left-3 right-3 top-3 h-49.25 overflow-hidden rounded-[15px] bg-stone-200">
-        {imageUrl && (
+        {imgSrc && (
           <img
-            src={imageUrl}
+            src={imgSrc}
             alt={name}
             className="h-full w-full object-cover"
+            onError={() => {
+              if (imgSrc !== CATEGORY_PLACEHOLDER_FALLBACK) {
+                setImgSrc(CATEGORY_PLACEHOLDER_FALLBACK)
+              }
+            }}
           />
         )}
         {/* Heart */}

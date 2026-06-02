@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Bookmark, Calendar, CalendarCheck, CalendarPlus, ChevronLeft, Mail, MapPin, Share2, X } from 'lucide-react'
 import { Star } from 'lucide-react'
 import api from '../api'
+import { formatDate, formatTime } from '../services/eventsApi'
 import { useGoingTo } from '../context/GoingToContext'
 import { getGoogleCalendarAuthUrl } from '../services/userApi'
+
+type FriendUser = { id: string; username: string | null; avatar_url: string | null }
 
 export type EventOverlayEvent = {
   id?: string | number
@@ -16,6 +19,7 @@ export type EventOverlayEvent = {
   description?: string
   vibe_tags?: string[]
   special_tags?: string[]
+  friendsGoing?: FriendUser[]
 }
 
 type FullEventData = EventOverlayEvent & {
@@ -43,7 +47,13 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
       .get<FullEventData>(`/events/${event.id}`)
       .then(({ data }) => {
         if (data && typeof data === 'object') {
-          setFullData((prev) => ({ ...prev, ...data }))
+          const normalized = { ...data }
+          // Backend may return raw ISO strings — reformat them so they display cleanly
+          if (normalized.date && normalized.date.includes('T')) {
+            normalized.time = formatTime(normalized.date)
+            normalized.date = formatDate(normalized.date)
+          }
+          setFullData((prev) => ({ ...prev, ...normalized }))
         }
       })
       .catch(() => {
@@ -186,6 +196,39 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                 {Math.round(fullData.recommendationScore * 10)}%
               </span>
             </div>
+
+            {/* Friends going */}
+            {(fullData.friendsGoing?.length ?? 0) > 0 && (() => {
+              const friends = fullData.friendsGoing!
+              const visible = friends.slice(0, 4)
+              const count = friends.length
+              return (
+                <div className="flex items-center gap-2.5">
+                  <div className="flex items-center">
+                    {visible.map((f, i) => (
+                      <div
+                        key={f.id}
+                        className="h-7 w-7 rounded-full border-2 border-white overflow-hidden bg-stone-200 shrink-0"
+                        style={{ marginLeft: i === 0 ? 0 : -8 }}
+                      >
+                        {f.avatar_url
+                          ? <img src={f.avatar_url} alt={f.username ?? ''} className="h-full w-full object-cover" />
+                          : <div className="h-full w-full flex items-center justify-center text-[9px] font-bold text-stone-500">{(f.username ?? '?')[0].toUpperCase()}</div>
+                        }
+                      </div>
+                    ))}
+                    {count > 4 && (
+                      <div className="h-7 w-7 rounded-full border-2 border-white bg-stone-200 shrink-0 flex items-center justify-center -ml-2">
+                        <span className="text-[9px] font-bold text-stone-600">+{count - 4}</span>
+                      </div>
+                    )}
+                  </div>
+                  <span className="text-[0.95rem] font-medium text-stone-600">
+                    {count === 1 ? '1 friend going' : `${count} friends going`}
+                  </span>
+                </div>
+              )
+            })()}
 
             {/* Vibe + Special tags */}
             {((fullData.vibe_tags?.length ?? 0) > 0 || (fullData.special_tags?.length ?? 0) > 0) && (

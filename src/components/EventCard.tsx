@@ -1,6 +1,8 @@
 import { Heart } from 'lucide-react'
 import { motion } from 'framer-motion'
 
+type FriendUser = { id: string; username: string | null; avatar_url: string | null }
+
 export type EventCardProps = {
   imageUrl?: string
   name: string
@@ -11,6 +13,7 @@ export type EventCardProps = {
   priceLabel?: string
   liked?: boolean
   onLikeToggle?: () => void
+  friendsGoing?: FriendUser[]
 }
 
 export default function EventCard({
@@ -23,7 +26,10 @@ export default function EventCard({
   priceLabel,
   liked = false,
   onLikeToggle,
+  friendsGoing,
 }: EventCardProps) {
+  const visibleFriends = (friendsGoing ?? []).slice(0, 4)
+  const friendCount = (friendsGoing ?? []).length
   const scorePercent = `${Math.round(recommendationScore * 10)}%`
 
   return (
@@ -39,6 +45,33 @@ export default function EventCard({
             alt={name}
             className="h-full w-full object-cover"
           />
+        )}
+        {/* Friends going pill — top-left, inline with heart */}
+        {friendCount > 0 && (
+          <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full bg-white/90 px-2 py-1 shadow-sm">
+            <div className="flex items-center">
+              {visibleFriends.map((f, i) => (
+                <div
+                  key={f.id}
+                  className="h-4 w-4 rounded-full border border-white overflow-hidden bg-stone-200 shrink-0"
+                  style={{ marginLeft: i === 0 ? 0 : -5 }}
+                >
+                  {f.avatar_url
+                    ? <img src={f.avatar_url} alt={f.username ?? ''} className="h-full w-full object-cover" />
+                    : <div className="h-full w-full flex items-center justify-center text-[6px] font-bold text-stone-500">{(f.username ?? '?')[0].toUpperCase()}</div>
+                  }
+                </div>
+              ))}
+              {friendCount > 4 && (
+                <div className="h-4 w-4 rounded-full border border-white bg-stone-300 shrink-0 flex items-center justify-center -ml-[5px]">
+                  <span className="text-[5px] font-bold text-stone-600">+{friendCount - 4}</span>
+                </div>
+              )}
+            </div>
+            <span className="text-[11px] font-semibold leading-none text-stone-700">
+              {friendCount} {friendCount === 1 ? 'friend' : 'friends'}
+            </span>
+          </div>
         )}
         {/* Heart */}
         <motion.button
@@ -79,6 +112,7 @@ export default function EventCard({
         <p className="truncate text-[15px] leading-none" style={{ color: '#5c5d6b', fontFamily: 'Geist, Inter, sans-serif' }}>
           {address}
         </p>
+
       </div>
     </div>
   )

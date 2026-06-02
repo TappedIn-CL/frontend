@@ -270,15 +270,30 @@ export async function unsaveFavorite(eventId: string): Promise<void> {
 
 // ─── Going To ─────────────────────────────────────────────────────────────────
 
+// Reasons a Google Calendar sync can fail, mirrored from the backend
+// (CalendarSync.reason). `past_event` is expected and handled silently.
+export type CalendarSyncReason = 'missing_time' | 'past_event' | 'needs_reconnect' | 'unknown'
+
+export type CalendarSync =
+  | { ok: true; reason?: undefined }
+  | { ok: false; reason: CalendarSyncReason }
+
 export async function fetchGoingTo(): Promise<string[]> {
   const { data } = await api.get<{ going_to_events: string[] }>('/users/me/going-to')
   return data?.going_to_events ?? []
 }
 
-export async function addGoingTo(eventId: string): Promise<void> {
-  await api.post('/users/me/going-to', null, { params: { event_id: eventId } })
+export async function addGoingTo(eventId: string): Promise<CalendarSync> {
+  const { data } = await api.post<{ calendar_sync: CalendarSync }>(
+    '/users/me/going-to',
+    { event_id: eventId },
+  )
+  return data.calendar_sync
 }
 
-export async function removeGoingTo(eventId: string): Promise<void> {
-  await api.delete(`/users/me/going-to/${eventId}`)
+export async function removeGoingTo(eventId: string): Promise<CalendarSync> {
+  const { data } = await api.delete<{ calendar_sync: CalendarSync }>(
+    `/users/me/going-to/${eventId}`,
+  )
+  return data.calendar_sync
 }

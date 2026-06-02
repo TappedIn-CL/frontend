@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Bookmark, Calendar, ChevronLeft, Mail, MapPin, Share2, X } from 'lucide-react'
+import { Bookmark, Calendar, CalendarCheck, CalendarPlus, ChevronLeft, Mail, MapPin, Share2, X } from 'lucide-react'
 import { Star } from 'lucide-react'
 import api from '../api'
+import { useGoingTo } from '../context/GoingToContext'
 
 export type EventOverlayEvent = {
   id?: string | number
@@ -52,6 +53,19 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
   const [street, cityState] = splitAddress(fullData.address)
   const description = fullData.longDescription ?? fullData.description
 
+  const { isGoing, toggle, syncErrors } = useGoingTo()
+  const eventId = fullData.id != null ? String(fullData.id) : undefined
+  const going = eventId ? isGoing(eventId) : false
+  const syncError = eventId ? syncErrors[eventId] : undefined
+  const syncErrorMessage =
+    syncError === 'needs_reconnect'
+      ? 'Added to TappedIn, but reconnect Google Calendar to sync it.'
+      : syncError === 'missing_time'
+        ? "Added to TappedIn — this event has no start time, so it wasn't added to your calendar."
+        : syncError
+          ? "Added to TappedIn, but we couldn't sync it to Google Calendar."
+          : undefined
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
@@ -89,8 +103,30 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
               <h2 className="font-[Geist,Inter,sans-serif] text-[2rem] font-bold leading-tight text-black md:text-[2.5rem]">
                 {fullData.name}
               </h2>
-              <Bookmark className="mt-1 h-9 w-9 shrink-0 stroke-[#1E1E1E]" strokeWidth={2.5} />
+              <div className="mt-1 flex shrink-0 items-center gap-2">
+                {eventId && (
+                  <button
+                    type="button"
+                    onClick={() => toggle(eventId)}
+                    aria-label={going ? 'Remove from calendar' : 'Add to calendar'}
+                    aria-pressed={going}
+                    className="rounded-full p-1 transition hover:bg-stone-100"
+                  >
+                    {going ? (
+                      <CalendarCheck className="h-9 w-9 stroke-[#f6ad23]" strokeWidth={2.5} />
+                    ) : (
+                      <CalendarPlus className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2.5} />
+                    )}
+                  </button>
+                )}
+                <Bookmark className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2.5} />
+              </div>
             </div>
+
+            {/* Calendar sync notice */}
+            {syncErrorMessage && (
+              <p className="-mt-2 text-sm font-medium text-amber-600">{syncErrorMessage}</p>
+            )}
 
             {/* Rating */}
             <div className="flex items-center gap-1.5">

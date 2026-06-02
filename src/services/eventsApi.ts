@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient'
 import api from '../api'
+import type { FriendUser } from './friendsApi'
 
 type RawEvent = {
   id: string
@@ -31,6 +32,7 @@ export type DbEvent = {
   recommendationScore: number
   coords: { lat: number; lng: number }
   marker: { top: string; left: string }
+  friendsGoing?: FriendUser[]
 }
 
 const LA_CENTER = { lat: 34.05, lng: -118.3 }

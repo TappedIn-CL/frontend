@@ -8,6 +8,7 @@ import FloatingOrbs from '../components/FloatingOrbs'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { applyRailImages } from '../lib/categoryEventImages'
 import { fetchAllEvents, fetchForYouEvents, type DbEvent } from '../services/eventsApi'
+import { fetchFriendsGoingMap } from '../services/friendsApi'
 import { useFavorites } from '../context/FavoritesContext'
 import { useAuth } from '../context/AuthContext'
 import { useAuthPrompt } from '../context/AuthPromptContext'
@@ -124,6 +125,7 @@ function Section({
                     priceLabel={card.priceLabel}
                     liked={isFavorite(favId)}
                     onLikeToggle={() => toggle(favId)}
+                    friendsGoing={card.friendsGoing}
                   />
                 </motion.div>
               )
@@ -154,10 +156,11 @@ function ForYou() {
   }, [authLoading, user, navigate, promptSignIn])
 
   useEffect(() => {
-    Promise.all([fetchForYouEvents(), fetchAllEvents()])
-      .then(([recommended, all]) => {
-        setRecommendedEvents(recommended)
-        setAllEvents(all)
+    Promise.all([fetchForYouEvents(), fetchAllEvents(), fetchFriendsGoingMap().catch(() => new Map())])
+      .then(([recommended, all, friendsMap]) => {
+        const enrich = (e: DbEvent): DbEvent => ({ ...e, friendsGoing: friendsMap.get(String(e.id)) ?? [] })
+        setRecommendedEvents(recommended.map(enrich))
+        setAllEvents(all.map(enrich))
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load events'))
       .finally(() => setLoading(false))

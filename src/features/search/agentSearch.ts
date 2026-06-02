@@ -64,6 +64,8 @@ const API_BASE = 'http://localhost:8000'
 export type AgentQueryRequest = {
   query: string
   chips: string[]
+  user_lat: number
+  user_lng: number
 }
 
 // Freeform phase label streamed from the agent (e.g. "Searching events...")
@@ -116,7 +118,12 @@ async function streamAgentQuery(
     res = await fetch(`${API_BASE}/agent/query`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ query: request.query, chips: request.chips }),
+      body: JSON.stringify({
+        query: request.query,
+        chips: request.chips,
+        user_lat: request.user_lat,
+        user_lng: request.user_lng,
+      }),
     })
   } catch (err) {
     handlers.onError(err instanceof Error ? err.message : 'Network error.')

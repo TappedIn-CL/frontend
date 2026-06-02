@@ -1,8 +1,8 @@
 import {
   createContext,
   useContext,
-  useEffect,
   useState,
+  useRef,
   type ReactNode,
   useCallback,
 } from 'react'
@@ -12,13 +12,20 @@ export type Coordinates = {
   lng: number
 }
 
+// Denial/error fallback for the agent query path — UCLA campus. Distinct from
+// the map-center default (LA_CENTER) so the two intents never get conflated.
+export const UCLA_COORDS: Coordinates = { lat: 34.0689, lng: -118.4452 }
+
 export type GeolocationError = 'permission-denied' | 'unavailable' | 'timeout' | 'unknown'
 
 export type LocationContextValue = {
   coordinates: Coordinates | null
   isLoading: boolean
   error: GeolocationError | null
-  requestLocation: () => Promise<void>
+  // Resolves with usable coordinates: real coords on success, UCLA on
+  // denial/unavailable/timeout. Never rejects, so callers can use the return
+  // value directly without waiting on React state to settle.
+  requestLocation: () => Promise<Coordinates>
 }
 
 const LocationContext = createContext<LocationContextValue | null>(null)
@@ -28,31 +35,45 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<GeolocationError | null>(null)
 
-  const requestLocation = useCallback(async () => {
+  // Refs let requestLocation stay identity-stable (empty deps) while reading
+  // the latest settled outcome — so consumers' effects don't re-fire and so
+  // we can short-circuit without a stale-closure read of state.
+  const coordsRef = useRef<Coordinates | null>(null)
+  const deniedRef = useRef(false)
+
+  const requestLocation = useCallback(async (): Promise<Coordinates> => {
+    // Already have real coords — reuse, never re-prompt.
+    if (coordsRef.current) return coordsRef.current
+    // Permission was denied earlier — fall back to UCLA, never re-prompt.
+    if (deniedRef.current) return UCLA_COORDS
+
     // Skip if geolocation API is not available
     if (!navigator.geolocation) {
       setError('unavailable')
       console.warn('Geolocation API not available')
-      return
+      return UCLA_COORDS
     }
 
     setIsLoading(true)
     setError(null)
 
-    return new Promise<void>((resolve) => {
+    return new Promise<Coordinates>((resolve) => {
       navigator.geolocation.getCurrentPosition(
         (position) => {
           const { latitude, longitude } = position.coords
-          setCoordinates({ lat: latitude, lng: longitude })
+          const coords = { lat: latitude, lng: longitude }
+          coordsRef.current = coords
+          setCoordinates(coords)
           setIsLoading(false)
-          console.log('User location obtained:', { lat: latitude, lng: longitude })
-          resolve()
+          console.log('User location obtained:', coords)
+          resolve(coords)
         },
         (geolocationError) => {
           setIsLoading(false)
 
           // Map browser geolocation errors to our error types
           if (geolocationError.code === geolocationError.PERMISSION_DENIED) {
+            deniedRef.current = true
             setError('permission-denied')
             console.warn('User denied geolocation permission')
           } else if (geolocationError.code === geolocationError.POSITION_UNAVAILABLE) {
@@ -66,7 +87,10 @@ export function LocationProvider({ children }: { children: ReactNode }) {
             console.warn('Unknown geolocation error:', geolocationError.message)
           }
 
-          resolve()
+          // Always resolve with usable coords; UCLA is the denial/error fallback.
+          // coordinates state stays null so the map UI keeps real-vs-missing
+          // semantics and never displays UCLA as "your location".
+          resolve(UCLA_COORDS)
         },
         {
           enableHighAccuracy: false, // Lower accuracy to reduce privacy concerns
@@ -76,11 +100,6 @@ export function LocationProvider({ children }: { children: ReactNode }) {
       )
     })
   }, [])
-
-  // Request location on app load
-  useEffect(() => {
-    requestLocation()
-  }, [requestLocation])
 
   const value: LocationContextValue = {
     coordinates,

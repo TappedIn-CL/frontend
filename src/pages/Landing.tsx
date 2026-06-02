@@ -12,6 +12,7 @@ import { useFavorites } from "../context/FavoritesContext";
 import { useAuth } from "../context/AuthContext";
 import { useAuthPrompt } from "../context/AuthPromptContext";
 import { runAgentSearch } from "../features/search/agentSearch";
+import { useLocation as useGeoLocation } from "../context/LocationContext";
 import { applyRailImages } from "../lib/categoryEventImages";
 import { mockEvents } from "../data/mockEvents";
 // ─── constants ────────────────────────────────────────────────────────────────
@@ -368,6 +369,7 @@ function Landing() {
   const { isFavorite, toggle: toggleFavorite } = useFavorites();
   const { user } = useAuth();
   const { promptSignIn } = useAuthPrompt();
+  const { requestLocation } = useGeoLocation();
   const [selectedEvent, setSelectedEvent] = useState<SearchEvent | null>(null);
   const [transitionPhase, setTransitionPhase] =
     useState<TransitionPhase>("idle");
@@ -488,8 +490,11 @@ function Landing() {
     setQuery("");
     const chipsForRequest = source === "search" ? selectedChips : [];
     if (source === "search") setSelectedChips([]);
+    // Prompt for location on submit (first time only); resolves with real
+    // coords or the UCLA fallback on denial — never blocks the search.
+    const { lat, lng } = await requestLocation();
     await runAgentSearch(
-      { query: trimmed, chips: chipsForRequest },
+      { query: trimmed, chips: chipsForRequest, user_lat: lat, user_lng: lng },
       {
         onPhase: (phase) =>
           setChatTurns((prev) =>

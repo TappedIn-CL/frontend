@@ -1,6 +1,7 @@
 import { Heart } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { CATEGORY_PLACEHOLDER_FALLBACK } from '../lib/categoryEventImages'
 
 type FriendUser = { id: string; username: string | null; avatar_url: string | null }
@@ -34,6 +35,12 @@ export default function EventCard({
   const friendCount = (friendsGoing ?? []).length
   const scorePercent = `${Math.round(recommendationScore * 10)}%`
   const [imgSrc, setImgSrc] = useState(imageUrl)
+  const navigate = useNavigate()
+
+  const toDateKey = (d: string) => {
+    const [m, day, y] = d.split('/')
+    return `${y}-${m.padStart(2, '0')}-${day.padStart(2, '0')}`
+  }
 
   useEffect(() => {
     setImgSrc(imageUrl)
@@ -63,16 +70,19 @@ export default function EventCard({
           <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full bg-white/90 px-2 py-1 shadow-sm">
             <div className="flex items-center">
               {visibleFriends.map((f, i) => (
-                <div
+                <button
                   key={f.id}
-                  className="h-4 w-4 rounded-full border border-white overflow-hidden bg-stone-200 shrink-0"
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); navigate(`/friend/${f.id}/calendar`, { state: { dateKey: toDateKey(date) } }) }}
+                  className="h-4 w-4 rounded-full border border-white overflow-hidden bg-stone-200 shrink-0 cursor-pointer"
                   style={{ marginLeft: i === 0 ? 0 : -5 }}
                 >
-                  {f.avatar_url
-                    ? <img src={f.avatar_url} alt={f.username ?? ''} className="h-full w-full object-cover" />
-                    : <div className="h-full w-full flex items-center justify-center text-[6px] font-bold text-stone-500">{(f.username ?? '?')[0].toUpperCase()}</div>
-                  }
-                </div>
+                  <img
+                    src={f.avatar_url ?? `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(f.username ?? f.id)}`}
+                    alt={f.username ?? ''}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
               ))}
               {friendCount > 4 && (
                 <div className="h-4 w-4 rounded-full border border-white bg-stone-300 shrink-0 flex items-center justify-center -ml-[5px]">

@@ -53,6 +53,7 @@ function Layout() {
   }
 
   const isLanding = ['/', '/ForYou', '/for-you', '/profile'].includes(location.pathname)
+    || location.pathname.startsWith('/friend/')
 
   return (
     <div

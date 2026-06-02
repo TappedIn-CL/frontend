@@ -113,7 +113,7 @@ function Section({
                   whileHover={{ y: -4, boxShadow: '0 16px 36px rgba(46,36,7,0.12)' }}
                   whileTap={{ scale: 0.98 }}
                   transition={{ type: 'spring', stiffness: 300, damping: 22 }}
-                  className="shrink-0 snap-start cursor-pointer rounded-[20px]"
+                  className="w-72 shrink-0 snap-start cursor-pointer rounded-[20px]"
                 >
                   <EventCard
                     imageUrl={card.imageUrl}

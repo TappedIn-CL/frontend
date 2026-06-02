@@ -170,11 +170,8 @@ function ForYou() {
 
   if (loading) {
     return (
-      <div className="relative min-h-screen z-1 flex items-center justify-center">
-        <FloatingOrbs />
-        <div className="relative z-10">
-          <LoadingSpinner size="lg" label="Loading events…" />
-        </div>
+      <div className="flex min-h-[calc(100svh-73px)] items-center justify-center">
+        <LoadingSpinner size="lg" label="Loading events…" />
       </div>
     )
   }

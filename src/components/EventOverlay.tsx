@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bookmark, Calendar, CalendarCheck, CalendarPlus, ChevronLeft, Mail, MapPin, Share2, X } from 'lucide-react'
 import { Star } from 'lucide-react'
 import api from '../api'
 import { useGoingTo } from '../context/GoingToContext'
+import { getGoogleCalendarAuthUrl } from '../services/userApi'
 
 export type EventOverlayEvent = {
   id?: string | number
@@ -66,6 +67,22 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
           ? "Added to TappedIn, but we couldn't sync it to Google Calendar."
           : undefined
 
+  // Transient success banner. We watch `going` transitioning from false → true
+  // for the current event; if no syncError is set within the same render pass,
+  // show "Added to your calendar" for 3 seconds. Comparing against a ref avoids
+  // firing on the initial mount when going may already be true from prior state.
+  const [recentlyAdded, setRecentlyAdded] = useState(false)
+  const prevGoingRef = useRef<boolean>(going)
+  useEffect(() => {
+    if (going && !prevGoingRef.current && !syncError) {
+      setRecentlyAdded(true)
+      const timer = setTimeout(() => setRecentlyAdded(false), 3000)
+      prevGoingRef.current = going
+      return () => clearTimeout(timer)
+    }
+    prevGoingRef.current = going
+  }, [going, syncError])
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
@@ -123,9 +140,43 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
               </div>
             </div>
 
-            {/* Calendar sync notice */}
+            {/* Calendar sync success — transient green message that auto-
+                dismisses after 3s. Suppressed if there's any syncError so we
+                don't show conflicting signals. */}
+            {recentlyAdded && !syncErrorMessage && (
+              <p className="-mt-2 text-sm font-medium text-green-600">
+                ✓ Added to your calendar
+              </p>
+            )}
+
+            {/* Calendar sync notice. needs_reconnect is the only reason we can
+                actually fix from here — clicking the link kicks off the same
+                OAuth flow the Settings page button uses. */}
             {syncErrorMessage && (
-              <p className="-mt-2 text-sm font-medium text-amber-600">{syncErrorMessage}</p>
+              <p className="-mt-2 text-sm font-medium text-amber-600">
+                {syncError === 'needs_reconnect' ? (
+                  <>
+                    Added to TappedIn, but{' '}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const url = await getGoogleCalendarAuthUrl()
+                          window.location.href = url
+                        } catch {
+                          /* leave the warning; user can retry from Settings */
+                        }
+                      }}
+                      className="cursor-pointer underline underline-offset-2 hover:text-amber-700"
+                    >
+                      reconnect Google Calendar
+                    </button>{' '}
+                    to sync it.
+                  </>
+                ) : (
+                  syncErrorMessage
+                )}
+              </p>
             )}
 
             {/* Rating */}

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import LoadingSpinner from '../components/LoadingSpinner'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Camera, ChevronLeft, ChevronRight, Heart, LogOut, Pencil, Search, UserPlus, Users } from 'lucide-react'
+import { Calendar as CalendarIcon, Camera, CheckCircle2, ChevronLeft, ChevronRight, Heart, LogOut, Pencil, Search, UserPlus, Users } from 'lucide-react'
 import EventCard from '../components/EventCard'
 import EventOverlay, { type EventOverlayEvent } from '../components/EventOverlay'
 import { useAuth } from '../context/AuthContext'
 import { useFavorites } from '../context/FavoritesContext'
 import { colors, textStyles } from '../styles/tokens'
 import type { UserProfile, UserProfilePatch } from '../services/userApi'
-import { uploadAvatar, fetchGoingTo } from '../services/userApi'
+import { uploadAvatar, fetchGoingTo, getGoogleCalendarAuthUrl } from '../services/userApi'
 import { fetchEventsByIds, type DbEvent } from '../services/eventsApi'
 import {
   fetchFriends, fetchFriendRequests, sendFriendRequest,
@@ -45,9 +45,28 @@ const LA_NEIGHBORHOODS = [
 function Profile() {
   const [tab, setTab] = useState<MainTab>('favorites')
   const [selectedEvent, setSelectedEvent] = useState<EventOverlayEvent | null>(null)
+  const [justConnectedGcal, setJustConnectedGcal] = useState(false)
   const navigate = useNavigate()
-  const { user, profile, isProfileLoading, patchProfile, signOut } = useAuth()
+  const location = useLocation()
+  const { user, profile, isProfileLoading, patchProfile, refreshProfile, signOut } = useAuth()
   const { favorites, toggle, isFavorite } = useFavorites()
+
+  // Handle Google Calendar OAuth redirect-back. Backend redirects to
+  // /profile?google=connected after storing the refresh token; we switch the
+  // user to the Settings tab where the connection state lives, refresh the
+  // profile so google_calendar_connected flips to true, then strip the query
+  // param so a page refresh doesn't re-trigger the toast.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    if (params.get('google') !== 'connected') return
+    setTab('settings')
+    setJustConnectedGcal(true)
+    void refreshProfile()
+    navigate(location.pathname, { replace: true })
+    const timer = setTimeout(() => setJustConnectedGcal(false), 4000)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const username = profile?.username ?? user?.email?.split('@')[0] ?? 'Username'
 
@@ -176,6 +195,7 @@ function Profile() {
             profile={profile}
             isLoading={isProfileLoading}
             onPatch={patchProfile}
+            justConnectedGcal={justConnectedGcal}
           />
         )}
       </motion.div>
@@ -476,10 +496,12 @@ function PersonalInfoView({
   profile,
   isLoading,
   onPatch,
+  justConnectedGcal,
 }: {
   profile: UserProfile | null
   isLoading: boolean
   onPatch: (patch: UserProfilePatch) => Promise<void>
+  justConnectedGcal: boolean
 }) {
   const [editingField, setEditingField] = useState<string | null>(null)
 
@@ -562,7 +584,84 @@ function PersonalInfoView({
           onCancel={cancel}
           onSave={(v) => save({ interests: v })}
         />
+        <GoogleCalendarSection
+          connected={profile.google_calendar_connected ?? false}
+          justConnected={justConnectedGcal}
+        />
       </div>
+    </div>
+  )
+}
+
+// ─── Google Calendar integration section ──────────────────────────────────────
+
+function GoogleCalendarSection({
+  connected,
+  justConnected,
+}: {
+  connected: boolean
+  justConnected: boolean
+}) {
+  const [redirecting, setRedirecting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const handleConnect = async () => {
+    setRedirecting(true)
+    setError(null)
+    try {
+      const authUrl = await getGoogleCalendarAuthUrl()
+      window.location.href = authUrl
+    } catch (e) {
+      setRedirecting(false)
+      setError(e instanceof Error ? e.message : 'Could not start Google Calendar connection.')
+    }
+  }
+
+  return (
+    <div className="py-5">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-1 min-w-0">
+          <span className="font-bold text-[14px] text-black font-sans leading-tight">Google Calendar</span>
+          <span className="text-[14px] text-stone-600 font-sans">
+            {connected
+              ? 'Events you mark as Going will sync to your Google Calendar.'
+              : 'Connect your Google Calendar so Going events sync automatically.'}
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-4 flex items-center gap-3">
+        {connected ? (
+          <span className="inline-flex items-center gap-2 rounded-full bg-green-50 px-4 py-2 text-[13px] font-semibold text-green-700 font-sans">
+            <CheckCircle2 className="h-4 w-4" />
+            Connected
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void handleConnect()}
+            disabled={redirecting}
+            className="inline-flex items-center gap-2 cursor-pointer rounded-full bg-red-600 px-4 py-3 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60 font-sans"
+          >
+            <CalendarIcon className="h-4 w-4" />
+            {redirecting ? 'Redirecting to Google…' : 'Connect Google Calendar'}
+          </button>
+        )}
+
+        {justConnected && (
+          <motion.span
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-[13px] text-green-700 font-sans"
+          >
+            ✓ Just connected
+          </motion.span>
+        )}
+      </div>
+
+      {error && (
+        <p className="mt-2 text-[12px] text-red-500 font-sans">{error}</p>
+      )}
     </div>
   )
 }

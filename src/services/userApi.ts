@@ -31,6 +31,11 @@ export type UserProfile = {
 
   // going to (calendar RSVPs)
   going_to_events: string[] | null
+
+  // google calendar integration — true if the user has completed the OAuth flow
+  // and we have valid refresh tokens stored. Field added by backend's
+  // _user_to_dict on the jasongcal branch; defaults to false on older backends.
+  google_calendar_connected?: boolean
 }
 
 export type UserProfilePatch = Partial<
@@ -93,6 +98,8 @@ function emptyProfileFor(userId: string, email: string): UserProfile {
 
     favorite_events: null,
     going_to_events: null,
+
+    google_calendar_connected: false,
   }
 }
 
@@ -201,6 +208,8 @@ export async function getProfile(
 
         favorite_events: Array.isArray(data.favorite_events) ? (data.favorite_events as string[]) : null,
         going_to_events: Array.isArray(data.going_to_events) ? (data.going_to_events as string[]) : null,
+
+        google_calendar_connected: Boolean(data.google_calendar_connected),
       }
     }
   } catch {
@@ -296,4 +305,15 @@ export async function removeGoingTo(eventId: string): Promise<CalendarSync> {
     `/users/me/going-to/${eventId}`,
   )
   return data.calendar_sync
+}
+
+// ─── Google Calendar OAuth ────────────────────────────────────────────────────
+
+// Kicks off the Google Calendar OAuth flow. Returns the Google consent URL
+// the caller should navigate the browser to. After the user accepts, Google
+// redirects to /integrations/google/callback on the backend, which stores the
+// refresh token and bounces them back to FRONTEND_URL/profile?google=connected.
+export async function getGoogleCalendarAuthUrl(): Promise<string> {
+  const { data } = await api.get<{ auth_url: string }>('/integrations/google/connect')
+  return data.auth_url
 }

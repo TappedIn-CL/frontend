@@ -1359,7 +1359,7 @@ function FriendsTab({
               </div>
             ) : (
               <div className="flex flex-col gap-4">
-                {loading && <p className="text-sm text-stone-400 font-sans">Loading…</p>}
+                {loading && <LoadingSpinner size="sm" label="Loading..." />}
                 {!loading && friends.length === 0 && (
                   <div className="flex flex-col items-center gap-3 py-12 text-center">
                     <Users className="h-10 w-10" style={{ color: colors.warmBorder }} strokeWidth={1.5} />

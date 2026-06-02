@@ -644,7 +644,7 @@ function Landing() {
                           className="max-w-[90%] rounded-[22px] rounded-tl-[6px] bg-[#fff8f0] px-5 py-4 text-[14px] text-stone-700 shadow-[0_8px_24px_rgba(46,36,7,0.07)]"
                         >
                           {turn.isLoading ? (
-                            <LoadingSpinner size="sm" />
+                            <LoadingSpinner size="sm" label="Loading events..." />
                           ) : turn.error ? (
                             <p className="text-[14px] leading-6 text-red-500">
                               {turn.error}

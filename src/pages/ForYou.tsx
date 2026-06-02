@@ -13,6 +13,27 @@ import { useAuth } from '../context/AuthContext'
 import { useAuthPrompt } from '../context/AuthPromptContext'
 
 type Card = DbEvent
+const MAX_EVENTS_PER_ROW = 20
+
+function ScrollButton({
+  direction,
+  onClick,
+}: {
+  direction: 'left' | 'right'
+  onClick: () => void
+}) {
+  const Icon = direction === 'left' ? ChevronLeft : ChevronRight
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={direction === 'left' ? 'Scroll events left' : 'Scroll events right'}
+      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-200 text-stone-700 transition hover:bg-stone-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-500"
+    >
+      <Icon className="h-5 w-5" strokeWidth={2.5} />
+    </button>
+  )
+}
 
 function CardSkeleton() {
   return (
@@ -44,9 +65,10 @@ function Section({
 }) {
   const { isFavorite, toggle } = useFavorites()
   const rowRef = useRef<HTMLDivElement>(null)
+  const visibleCards = cards.slice(0, MAX_EVENTS_PER_ROW)
 
-  const scroll = (dir: 'left' | 'right') => {
-    rowRef.current?.scrollBy({ left: dir === 'right' ? 340 : -340, behavior: 'smooth' })
+  const scrollRow = (dir: 'left' | 'right') => {
+    rowRef.current?.scrollBy({ left: dir === 'right' ? 660 : -660, behavior: 'smooth' })
   }
 
   return (
@@ -63,35 +85,20 @@ function Section({
         >
           {title}
         </h2>
-        <div className="flex items-center gap-1.5">
-          <motion.button
-            type="button"
-            onClick={() => scroll('left')}
-            whileHover={{ scale: 1.1, backgroundColor: 'rgba(0,0,0,0.08)' }}
-            whileTap={{ scale: 0.93 }}
-            transition={{ type: 'spring', stiffness: 340, damping: 20 }}
-            className="flex h-6.25 w-6.25 items-center justify-center rounded-full"
-          >
-            <ChevronLeft className="h-4 w-4 text-stone-700" strokeWidth={2} />
-          </motion.button>
-          <motion.button
-            type="button"
-            onClick={() => scroll('right')}
-            whileHover={{ scale: 1.1, backgroundColor: 'rgba(0,0,0,0.08)' }}
-            whileTap={{ scale: 0.93 }}
-            transition={{ type: 'spring', stiffness: 340, damping: 20 }}
-            className="flex h-6.25 w-6.25 items-center justify-center rounded-full"
-          >
-            <ChevronRight className="h-4 w-4 text-stone-700" strokeWidth={2} />
-          </motion.button>
+        <div className="flex items-center gap-2">
+          <ScrollButton direction="left" onClick={() => scrollRow('left')} />
+          <ScrollButton direction="right" onClick={() => scrollRow('right')} />
         </div>
       </div>
 
-      {/* Card grid */}
-      <div ref={rowRef} className="grid grid-cols-4 gap-8 overflow-x-hidden">
+      {/* Card row */}
+      <div
+        ref={rowRef}
+        className="scrollbar-hide flex snap-x snap-mandatory gap-7.5 overflow-x-auto scroll-smooth pb-2"
+      >
         {loading
           ? Array.from({ length: 4 }).map((_, i) => <CardSkeleton key={i} />)
-          : cards.map((card, i) => {
+          : visibleCards.map((card, i) => {
               const favId = String(card.id)
               return (
                 <motion.div
@@ -105,7 +112,7 @@ function Section({
                   whileHover={{ y: -4, boxShadow: '0 16px 36px rgba(46,36,7,0.12)' }}
                   whileTap={{ scale: 0.98 }}
                   transition={{ type: 'spring', stiffness: 300, damping: 22 }}
-                  className="cursor-pointer rounded-[20px]"
+                  className="shrink-0 snap-start cursor-pointer rounded-[20px]"
                 >
                   <EventCard
                     imageUrl={card.imageUrl}
@@ -157,7 +164,7 @@ function ForYou() {
   }, [])
 
   const sections = useMemo(() => {
-    const chunk = (offset: number, count = 4): Card[] =>
+    const chunk = (offset: number, count = MAX_EVENTS_PER_ROW): Card[] =>
       Array.from(
         { length: Math.min(count, allEvents.length) },
         (_, i) => allEvents[(offset + i) % allEvents.length],
@@ -168,7 +175,7 @@ function ForYou() {
       {
         title: 'Recommended for you',
         cards: applyRailImages(
-          recommendedEvents.length > 0 ? recommendedEvents.slice(0, 4) : chunk(0),
+          recommendedEvents.length > 0 ? recommendedEvents.slice(0, MAX_EVENTS_PER_ROW) : chunk(0),
         ),
       },
       {
@@ -184,11 +191,8 @@ function ForYou() {
 
   if (loading) {
     return (
-      <div className="relative min-h-screen z-1 flex items-center justify-center">
-        <FloatingOrbs />
-        <div className="relative z-10">
-          <LoadingSpinner size="lg" label="Loading events…" />
-        </div>
+      <div className="flex min-h-[calc(100svh-73px)] items-center justify-center">
+        <LoadingSpinner size="lg" label="Loading events…" />
       </div>
     )
   }

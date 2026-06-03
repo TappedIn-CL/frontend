@@ -22,7 +22,7 @@ type MainTab = 'favorites' | 'calendar' | 'friends' | 'settings'
 
 const INTEREST_OPTIONS = [
   'Music', 'Nightlife', 'Sports', 'Food & Drink',
-  'Art & Culture', 'Comedy', 'Wellness', 'Networking', 'Shopping & Fashion',
+  'Arts', 'Comedy', 'Wellness', 'Networking', 'Fashion',
 ]
 
 const LA_NEIGHBORHOODS = [

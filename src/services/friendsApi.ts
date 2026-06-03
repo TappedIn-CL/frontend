@@ -16,6 +16,11 @@ export async function fetchFriendRequests(): Promise<FriendUser[]> {
   return data ?? []
 }
 
+export async function fetchSentFriendRequests(): Promise<FriendUser[]> {
+  const { data } = await api.get<FriendUser[]>('/users/me/friends/sent')
+  return data ?? []
+}
+
 export async function sendFriendRequest(userId: string): Promise<void> {
   await api.post('/users/me/friends/request', null, { params: { user_id: userId } })
 }

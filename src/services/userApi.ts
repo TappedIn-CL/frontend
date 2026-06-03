@@ -1,5 +1,6 @@
 import { supabase } from './supabaseClient'
 import api from '../api'
+import { normalizeInterests } from '../lib/interests'
 
 export type UserProfile = {
   id: string
@@ -203,7 +204,7 @@ export async function getProfile(
         neighborhood: (data.neighborhood as string) ?? null,
         occupation: (data.occupation as string) ?? null,
         interests: Array.isArray(data.interests)
-          ? (data.interests as string[]).filter((i): i is string => Boolean(i))
+          ? normalizeInterests(data.interests as string[])
           : null,
 
         favorite_events: Array.isArray(data.favorite_events) ? (data.favorite_events as string[]) : null,

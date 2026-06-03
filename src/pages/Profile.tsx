@@ -17,13 +17,9 @@ import {
   acceptFriendRequest, declineFriendRequest, removeFriend, searchUsers,
   type FriendUser,
 } from '../services/friendsApi'
+import { normalizeInterests, USER_INTEREST_OPTIONS } from '../lib/interests'
 
 type MainTab = 'favorites' | 'calendar' | 'friends' | 'settings'
-
-const INTEREST_OPTIONS = [
-  'Music', 'Nightlife', 'Sports', 'Food & Drink',
-  'Arts', 'Comedy', 'Wellness', 'Networking', 'Fashion',
-]
 
 const LA_NEIGHBORHOODS = [
   'Arts District', 'Atwater Village', 'Bel Air', 'Beverly Hills', 'Boyle Heights',
@@ -866,10 +862,10 @@ function OccupationField({ value, isEditing, onEdit, onCancel, onSave }: {
 function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
   value: string[] | null; isEditing: boolean; onEdit: () => void; onCancel: () => void; onSave: (v: string[]) => Promise<void>
 }) {
-  const current = (value ?? []).filter(Boolean)
+  const current = normalizeInterests(value)
   const [selected, setSelected] = useState<Set<string>>(new Set(current))
   const [saving, setSaving] = useState(false)
-  useEffect(() => { setSelected(new Set((value ?? []).filter(Boolean))) }, [value, isEditing])
+  useEffect(() => { setSelected(new Set(normalizeInterests(value))) }, [value, isEditing])
 
   const toggle = (i: string) => setSelected((prev) => {
     const next = new Set(prev)
@@ -901,7 +897,7 @@ function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
   return (
     <InfoRow label="Interests" displayValue={pills} actionLabel="Edit" isEditing={isEditing} onEdit={onEdit} onCancel={onCancel}>
       <div className="flex flex-wrap gap-2">
-        {INTEREST_OPTIONS.map((interest) => {
+        {USER_INTEREST_OPTIONS.map((interest) => {
           const active = selected.has(interest)
           return (
             <button key={interest} type="button" onClick={() => toggle(interest)}
@@ -912,7 +908,11 @@ function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
           )
         })}
       </div>
-      <SaveBtn saving={saving} onClick={async () => { setSaving(true); await onSave([...selected].filter(Boolean)); setSaving(false) }} />
+      <SaveBtn saving={saving} onClick={async () => {
+        setSaving(true)
+        await onSave(normalizeInterests([...selected]))
+        setSaving(false)
+      }} />
     </InfoRow>
   )
 }

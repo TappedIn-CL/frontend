@@ -667,7 +667,7 @@ function Landing() {
                           initial={{ opacity: 0, x: 10, scale: 0.97 }}
                           animate={{ opacity: 1, x: 0, scale: 1 }}
                           transition={{ duration: 0.25 }}
-                          className="max-w-[76%] rounded-[20px] rounded-tr-[6px] bg-stone-900 px-4 py-3 text-[14px] font-medium text-white shadow-[0_8px_20px_rgba(0,0,0,0.12)]"
+                          className="max-w-[76%] rounded-[20px] rounded-tr-[6px] bg-stone-900 px-4 py-3 text-[13.5px] font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.18)]"
                         >
                           {turn.query}
                         </motion.div>
@@ -679,7 +679,7 @@ function Landing() {
                           initial={{ opacity: 0, x: -10, scale: 0.97 }}
                           animate={{ opacity: 1, x: 0, scale: 1 }}
                           transition={{ duration: 0.3, delay: 0.08 }}
-                          className="max-w-[90%] rounded-[22px] rounded-tl-[6px] bg-[#fff8f0] px-5 py-4 text-[14px] text-stone-700 shadow-[0_8px_24px_rgba(46,36,7,0.07)]"
+                          className="max-w-[90%] rounded-[22px] rounded-tl-[6px] border border-[#f6c89a]/30 bg-[#fff8f0] px-5 py-4 text-[13.5px] text-stone-700 shadow-[0_8px_28px_rgba(46,36,7,0.08)]"
                         >
                           {turn.isLoading ? (
                             <LoadingSpinner size="sm" label="Loading events..." />
@@ -765,7 +765,7 @@ function Landing() {
                       >
                         <motion.div
                           whileHover={{ scale: 1.1 }}
-                          className="rounded-full bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(0,0,0,0.18)] cursor-pointer"
+                          className="rounded-full bg-stone-900 px-3 py-1.5 text-xs font-bold text-white shadow-[0_4px_16px_rgba(0,0,0,0.25),0_0_0_2px_rgba(255,255,255,0.9)] cursor-pointer tracking-wide"
                         >
                           {event.priceLabel}
                         </motion.div>
@@ -810,8 +810,7 @@ function Landing() {
                 initial={{ opacity: 0, y: 28 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-                className="whitespace-nowrap text-[2.5rem] font-bold tracking-tight text-black md:text-[2.75rem] leading-[1.05]"
-                style={{ fontFamily: "Geist, Inter, sans-serif" }}
+                className="text-[2.75rem] font-bold tracking-tight text-black md:text-[3.25rem] leading-[1.02]"
               >
                 Search for events based on your vibe
               </motion.h1>
@@ -825,8 +824,7 @@ function Landing() {
                   ease: [0.22, 1, 0.36, 1],
                   delay: 0.1,
                 }}
-                className="mt-10 text-[1.1rem] font-medium text-stone-400"
-                style={{ fontFamily: "Geist, Inter, sans-serif" }}
+                className="mt-6 text-[1rem] font-medium text-stone-400 max-w-sm mx-auto"
               >
                 Type your vibe to discover events tailored just for you.
               </motion.p>
@@ -892,10 +890,10 @@ function Landing() {
                             boxShadow: "0 8px 20px rgba(46,36,7,0.10)",
                           }}
                           whileTap={{ scale: 0.95 }}
-                          className={`rounded-full px-5 py-2 text-[15px] font-medium leading-none transition-colors duration-150 ${
+                          className={`rounded-full px-5 py-2.5 text-[14px] font-semibold leading-none transition-all duration-150 ${
                             isSelected
-                              ? "bg-stone-900 text-white shadow-[0_4px_12px_rgba(0,0,0,0.15)]"
-                              : "bg-white text-black shadow-[0_2px_10px_rgba(46,36,7,0.08)] hover:bg-white"
+                              ? "bg-stone-900 text-white shadow-[0_4px_16px_rgba(0,0,0,0.2)]"
+                              : "border border-black/8 bg-white text-stone-700 shadow-[0_2px_10px_rgba(46,36,7,0.06)] hover:border-black/15 hover:shadow-[0_4px_16px_rgba(46,36,7,0.1)]"
                           }`}
                         >
                           {tag}

@@ -153,13 +153,13 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-y-auto rounded-[40px] bg-white shadow-[0_32px_80px_rgba(0,0,0,0.2)]">
+      <div className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-y-auto rounded-[28px] bg-[#fefcf9] shadow-[0_48px_120px_rgba(0,0,0,0.28),0_0_0_1px_rgba(0,0,0,0.05)]">
         {/* Back button */}
         <button
           type="button"
           onClick={onClose}
           aria-label="Back to previous view"
-          className="absolute left-6 top-6 z-10 inline-flex h-10 items-center gap-1.5 rounded-full bg-stone-100 px-4 text-sm font-medium text-stone-700 transition hover:bg-stone-200"
+          className="absolute left-6 top-6 z-10 inline-flex h-9 items-center gap-1 rounded-full border border-black/7 bg-white/80 px-3.5 text-[13px] font-semibold text-stone-700 shadow-sm backdrop-blur-md transition hover:bg-white hover:shadow-md"
         >
           <ChevronLeft className="h-4 w-4" />
           Back
@@ -170,7 +170,7 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
           type="button"
           onClick={onClose}
           aria-label="Close overlay"
-          className="absolute right-6 top-6 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-600 transition hover:bg-stone-200"
+          className="absolute right-6 top-6 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-black/7 bg-white/80 text-stone-500 shadow-sm backdrop-blur-md transition hover:bg-white hover:text-stone-800 hover:shadow-md"
         >
           <X className="h-5 w-5" />
         </button>
@@ -180,7 +180,7 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
           <div className="flex min-w-0 flex-1 flex-col gap-5">
             {/* Title row */}
             <div className="flex items-start justify-between gap-4">
-              <h2 className="font-[Geist,Inter,sans-serif] text-[2rem] font-bold leading-tight text-black md:text-[2.5rem]">
+              <h2 className="text-[1.85rem] font-bold leading-tight tracking-tight text-black md:text-[2.25rem]">
                 {fullData.name}
               </h2>
               <div className="mt-1 flex shrink-0 items-center gap-2">
@@ -190,12 +190,12 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                     onClick={() => toggle(eventId)}
                     aria-label={going ? 'Remove from calendar' : 'Add to calendar'}
                     aria-pressed={going}
-                    className="rounded-full p-1 transition hover:bg-stone-100"
+                    className={`flex h-10 w-10 items-center justify-center rounded-full border shadow-sm transition hover:shadow-md active:scale-95 ${going ? 'border-amber-300 bg-amber-50' : 'border-black/7 bg-white hover:bg-stone-50'}`}
                   >
                     {going ? (
-                      <CalendarCheck className="h-9 w-9 stroke-[#f6ad23]" strokeWidth={2.5} />
+                      <CalendarCheck className="h-5 w-5 stroke-[#f6ad23]" strokeWidth={2.5} />
                     ) : (
-                      <CalendarPlus className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2.5} />
+                      <CalendarPlus className="h-5 w-5 stroke-[#1E1E1E]" strokeWidth={2.5} />
                     )}
                   </button>
                 )}
@@ -205,10 +205,10 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                     onClick={() => toggleFavorite(eventId)}
                     aria-label={liked ? 'Remove from saved' : 'Save event'}
                     aria-pressed={liked}
-                    className="rounded-full p-1 transition hover:bg-stone-100"
+                    className={`flex h-10 w-10 items-center justify-center rounded-full border shadow-sm transition hover:shadow-md active:scale-95 ${liked ? 'border-red-200 bg-red-50' : 'border-black/7 bg-white hover:bg-stone-50'}`}
                   >
                     <Heart
-                      className={`h-9 w-9 ${liked ? 'text-[#ff5656]' : 'stroke-[#1E1E1E]'}`}
+                      className={`h-5 w-5 ${liked ? 'text-[#ff5656]' : 'stroke-[#1E1E1E]'}`}
                       strokeWidth={2.5}
                       fill={liked ? 'currentColor' : 'none'}
                     />
@@ -298,7 +298,7 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                 {fullData.vibe_tags?.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700 capitalize"
+                    className="rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-violet-600"
                   >
                     {tag}
                   </span>
@@ -306,7 +306,7 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                 {fullData.special_tags?.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700"
+                    className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-amber-700"
                   >
                     {tag}
                   </span>
@@ -315,63 +315,67 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
             )}
 
             {/* Time + Location */}
-            <div className="flex flex-wrap items-start gap-6">
+            <div className="flex flex-wrap items-start gap-3">
               {/* Time */}
-              <div className="flex items-center gap-2.5">
-                <Calendar className="h-10 w-10 shrink-0 stroke-[#1E1E1E]" strokeWidth={2} />
-                <div className="flex flex-col gap-1">
-                  <span className="text-[1.1rem] font-medium text-black">{fullData.date}</span>
-                  <span className="text-[0.95rem] font-medium text-[#4F4F4F]">{fullData.time}</span>
+              <div className="flex items-center gap-3 rounded-2xl border border-black/6 bg-white px-4 py-3 shadow-sm">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100">
+                  <Calendar className="h-4.5 w-4.5 stroke-[#1E1E1E]" strokeWidth={2} />
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[0.9rem] font-semibold leading-tight text-black">{fullData.date}</span>
+                  <span className="text-[0.8rem] font-medium leading-tight text-stone-500">{fullData.time}</span>
                 </div>
               </div>
 
               {/* Location */}
-              <div className="flex items-center gap-2.5">
-                <MapPin className="h-10 w-10 shrink-0 stroke-[#1E1E1E]" strokeWidth={2} />
-                <div className="flex flex-col gap-1">
-                  <span className="text-[1.1rem] font-medium text-black">{street}</span>
-                  <span className="text-[0.95rem] font-medium text-[#4F4F4F]">{cityState}</span>
+              <div className="flex items-center gap-3 rounded-2xl border border-black/6 bg-white px-4 py-3 shadow-sm">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100">
+                  <MapPin className="h-4.5 w-4.5 stroke-[#1E1E1E]" strokeWidth={2} />
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[0.9rem] font-semibold leading-tight text-black">{street}</span>
+                  <span className="text-[0.8rem] font-medium leading-tight text-stone-500">{cityState}</span>
                 </div>
               </div>
             </div>
 
             {/* About Event */}
             {description && (
-              <div className="flex flex-col gap-2">
-                <p className="text-[1.1rem] font-bold text-[#707070]">About Event</p>
-                <p className="text-[1rem] font-medium leading-7 text-black">{description}</p>
+              <div className="flex flex-col gap-3 rounded-2xl border border-black/6 bg-white p-5 shadow-sm">
+                <p className="text-[0.7rem] font-bold uppercase tracking-widest text-stone-400">About this event</p>
+                <p className="text-[0.95rem] font-normal leading-[1.75] text-stone-700">{description}</p>
               </div>
             )}
 
             {/* Organized By */}
-            <div className="flex flex-col gap-2">
-              <p className="text-[1.1rem] font-bold text-[#707070]">Organized By</p>
-              <div className="flex items-center justify-between">
-                <span className="text-[1.1rem] font-medium text-black">TappedIn Team</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    aria-label="Instagram"
-                    className="rounded-full p-1 transition hover:bg-stone-100"
-                  >
-                    <Share2 className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Email"
-                    className="rounded-full p-1 transition hover:bg-stone-100"
-                  >
-                    <Mail className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2} />
-                  </button>
-                </div>
+            <div className="flex items-center justify-between rounded-2xl border border-black/6 bg-white px-5 py-4 shadow-sm">
+              <div className="flex flex-col gap-0.5">
+                <p className="text-[0.7rem] font-bold uppercase tracking-widest text-stone-400">Organized by</p>
+                <span className="text-[0.95rem] font-semibold text-black">TappedIn Team</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Share"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-black/6 bg-stone-50 text-stone-600 shadow-sm transition hover:bg-stone-100"
+                >
+                  <Share2 className="h-4 w-4" strokeWidth={2} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Email"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-black/6 bg-stone-50 text-stone-600 shadow-sm transition hover:bg-stone-100"
+                >
+                  <Mail className="h-4 w-4" strokeWidth={2} />
+                </button>
               </div>
             </div>
           </div>
 
           {/* ── Right: Images + Ticket ── */}
-          <div className="flex w-full flex-col gap-5 md:w-[340px] md:shrink-0">
-            {/* Main image */}
-            <div className="relative aspect-[4/3] overflow-hidden rounded-[14px] bg-stone-200">
+          <div className="flex w-full flex-col gap-4 md:w-85 md:shrink-0">
+            {/* Main image — gradient overlay is a flagged wrapper div */}
+            <div className="relative aspect-4/3 overflow-hidden rounded-2xl bg-stone-200 shadow-[0_4px_24px_rgba(0,0,0,0.12)]">
               {fullData.imageUrl && (
                 <img
                   src={fullData.imageUrl}
@@ -379,6 +383,8 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                   className="h-full w-full object-cover"
                 />
               )}
+              {/* gradient overlay: adds cinematic depth to the event image */}
+              <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/40 via-transparent to-transparent" />
             </div>
 
             <EventLocationMap
@@ -388,18 +394,18 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
             />
 
             {/* Price + CTA */}
-            <div className="flex items-center justify-between">
-              <div className="flex flex-col gap-1">
-                <span className="text-[1.1rem] font-medium text-black">Price</span>
-                <span className="text-[0.95rem] font-medium text-black">
-                  {fullData.cost === undefined ? '...' : formatPrice(fullData.cost)}
+            <div className="flex flex-col gap-3 rounded-2xl border border-black/6 bg-white p-4 shadow-sm">
+              <div className="flex items-baseline justify-between">
+                <span className="text-[0.7rem] font-bold uppercase tracking-widest text-stone-400">Price</span>
+                <span className="text-[1.25rem] font-bold tracking-tight text-black">
+                  {fullData.cost === undefined ? '—' : formatPrice(fullData.cost)}
                 </span>
               </div>
               <button
                 type="button"
-                className="rounded-full bg-[#868686] px-7 py-3 text-[1rem] font-bold text-white transition hover:bg-[#666]"
+                className="w-full rounded-xl bg-black py-3.5 text-[0.9rem] font-bold tracking-wide text-white shadow-[0_4px_16px_rgba(0,0,0,0.2)] transition hover:bg-stone-800 hover:shadow-[0_8px_24px_rgba(0,0,0,0.28)] active:scale-[0.98]"
               >
-                GET TICKETS
+                Get Tickets
               </button>
             </div>
           </div>

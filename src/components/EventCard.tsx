@@ -45,8 +45,8 @@ export default function EventCard({
 
   return (
     <div
-      className="relative h-76.75 w-full shrink-0 rounded-[20px] shadow-[1px_1px_5px_0px_rgba(46,36,7,0.11)]"
-      style={{ background: 'linear-gradient(to bottom, rgba(255,255,255,0.7), #ffffff)' }}
+      className="relative h-76.75 w-full shrink-0 rounded-[20px] shadow-[0_2px_16px_rgba(46,36,7,0.13),0_0_0_1px_rgba(46,36,7,0.04)] transition-shadow duration-200 hover:shadow-[0_8px_32px_rgba(46,36,7,0.18),0_0_0_1px_rgba(46,36,7,0.05)]"
+      style={{ background: '#ffffff' }}
     >
       {/* Image */}
       <div className="absolute left-3 right-3 top-3 h-49.25 overflow-hidden rounded-[15px] bg-stone-200">
@@ -62,9 +62,11 @@ export default function EventCard({
             }}
           />
         )}
+        {/* gradient fade — softens image into card body */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-black/30 via-black/10 to-transparent" />
         {/* Friends going pill — top-left, inline with heart */}
         {friendCount > 0 && (
-          <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full bg-white/90 px-2 py-1 shadow-sm">
+          <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 shadow-[0_2px_8px_rgba(0,0,0,0.15)] backdrop-blur-sm">
             <div className="flex items-center">
               {visibleFriends.map((f, i) => (
                 <button
@@ -100,7 +102,7 @@ export default function EventCard({
           whileTap={{ scale: 0.9 }}
           aria-label={liked ? 'Remove from saved' : 'Save event'}
           aria-pressed={liked}
-          className="absolute right-2.5 top-2.5 flex items-center justify-center rounded-full bg-white/90 p-1.5 shadow-sm"
+          className="absolute right-2.5 top-2.5 flex items-center justify-center rounded-full bg-white/95 p-1.5 shadow-[0_2px_8px_rgba(0,0,0,0.15)] backdrop-blur-sm"
         >
           <Heart
             className={`h-4.5 w-4.5 ${liked ? 'text-[#ff5656]' : 'text-stone-400'}`}
@@ -112,15 +114,15 @@ export default function EventCard({
 
       {/* Info */}
       <div className="absolute bottom-0 left-3 right-3 top-55.25 flex flex-col gap-1.5">
-        <h3 className="line-clamp-1 font-bold text-[21px] leading-none text-black" style={{ fontFamily: 'Geist, Inter, sans-serif' }}>
+        <h3 className="line-clamp-1 font-bold text-[21px] leading-none tracking-tight text-black">
           {name}
         </h3>
 
         {/* Details */}
-        <p className="truncate text-[15px] leading-none" style={{ color: '#5c5d6b', fontFamily: 'Geist, Inter, sans-serif' }}>
-          {time} | {date}{priceLabel ? ` | ${priceLabel}` : ''}
+        <p className="truncate text-[13.5px] font-medium leading-none text-[#7a7b8a]">
+          {time} · {date}{priceLabel ? ` · ${priceLabel}` : ''}
         </p>
-        <p className="truncate text-[15px] leading-none" style={{ color: '#5c5d6b', fontFamily: 'Geist, Inter, sans-serif' }}>
+        <p className="truncate text-[13.5px] font-medium leading-none text-[#7a7b8a]">
           {address}
         </p>
 

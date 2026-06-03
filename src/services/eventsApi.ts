@@ -1,6 +1,7 @@
 import { supabase } from './supabaseClient'
 import api from '../api'
 import type { FriendUser } from './friendsApi'
+import { hasValidCoords } from '../lib/staticMapUrl'
 
 type RawEvent = {
   id: string
@@ -9,9 +10,23 @@ type RawEvent = {
   date: string | null
   cost: number | null
   location: string | null
+  latitude?: number | null
+  longitude?: number | null
   category: string
   special_tags: string | string[] | null
   vibe_tags: string | string[] | null
+}
+
+function dbEventCoords(
+  id: string,
+  idx: number,
+  lat?: number | null,
+  lng?: number | null,
+): { lat: number; lng: number } {
+  if (hasValidCoords(lat, lng)) {
+    return { lat: lat!, lng: lng! }
+  }
+  return pseudoCoords(id, idx)
 }
 
 export type DbEvent = {
@@ -30,6 +45,8 @@ export type DbEvent = {
   imageUrl?: string
   imageVariant?: number
   coords: { lat: number; lng: number }
+  /** Real lat/lng for maps — omitted when only pseudo coords exist */
+  mapCoords?: { lat: number; lng: number }
   marker: { top: string; left: string }
   friendsGoing?: FriendUser[]
 }
@@ -107,6 +124,10 @@ function toDbEvent(raw: RawEvent, idx: number): DbEvent {
       ? raw.vibe_tags.split(',').map((s) => s.trim()).filter(Boolean)
       : []
   
+  const mapCoords = hasValidCoords(raw.latitude, raw.longitude)
+    ? { lat: raw.latitude!, lng: raw.longitude! }
+    : undefined
+
   return {
     id: raw.id,
     name: raw.title,
@@ -120,13 +141,14 @@ function toDbEvent(raw: RawEvent, idx: number): DbEvent {
     special_tags: specialTags,
     vibe_tags: vibeTags,
     tags: [raw.category.toLowerCase()],
-    coords: pseudoCoords(raw.id, idx),
+    coords: dbEventCoords(raw.id, idx, raw.latitude, raw.longitude),
+    mapCoords,
     marker: pseudoMarker(idx),
   }
 }
 
 const EVENT_FIELDS =
-  'id, title, description, date, cost, location, category, special_tags, vibe_tags'
+  'id, title, description, date, cost, location, latitude, longitude, category, special_tags, vibe_tags'
 
 // Shape returned by GET /for-you (HydratedEventResponse from backend)
 type HydratedEvent = {
@@ -143,12 +165,18 @@ type HydratedEvent = {
   price_max: number | null
   start_time: string | null
   image_url: string | null
+  latitude: number | null
+  longitude: number | null
   score: number | null  // Pinecone cosine similarity (0–1); null for fallback events
 }
 
 function hydratedToDbEvent(e: HydratedEvent, idx: number): DbEvent {
   const priceLabel = !e.price_min || e.price_min === 0 ? 'Free' : `$${e.price_min}`
   const locationName = e.venue_name ?? e.address?.split(',')[0]?.trim() ?? 'Los Angeles'
+  const mapCoords = hasValidCoords(e.latitude, e.longitude)
+    ? { lat: e.latitude!, lng: e.longitude! }
+    : undefined
+
   return {
     id: e.id,
     name: e.title,
@@ -163,7 +191,8 @@ function hydratedToDbEvent(e: HydratedEvent, idx: number): DbEvent {
     vibe_tags: e.vibe_tags ?? [],
     tags: [e.category?.toLowerCase() ?? 'other'],
     imageUrl: e.image_url ?? undefined,
-    coords: pseudoCoords(e.id, idx),
+    coords: dbEventCoords(e.id, idx, e.latitude, e.longitude),
+    mapCoords,
     marker: pseudoMarker(idx),
   }
 }
@@ -211,6 +240,10 @@ export async function fetchEventsByIds(ids: string[]): Promise<DbEvent[]> {
 
     const address = event.address ?? 'Los Angeles, CA'
 
+    const mapCoords = hasValidCoords(event.latitude, event.longitude)
+      ? { lat: event.latitude!, lng: event.longitude! }
+      : undefined
+
     return {
       id: event.id,
       name: event.title,
@@ -224,7 +257,8 @@ export async function fetchEventsByIds(ids: string[]): Promise<DbEvent[]> {
       special_tags: event.tags ?? [],
       vibe_tags: event.vibe_tags ?? [],
       tags: event.category ? [event.category.toLowerCase()] : [],
-      coords: pseudoCoords(event.id, index),
+      coords: dbEventCoords(event.id, index, event.latitude, event.longitude),
+      mapCoords,
       marker: pseudoMarker(index),
       imageUrl: event.image_url ?? undefined,
     }

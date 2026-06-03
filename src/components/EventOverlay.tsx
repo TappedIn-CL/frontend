@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Bookmark, Calendar, CalendarCheck, CalendarPlus, ChevronLeft, Mail, MapPin, Share2, X } from 'lucide-react'
 import api from '../api'
+import EventLocationMap from './EventLocationMap'
+import { hasMappableAddress, hasValidCoords } from '../lib/staticMapUrl'
 import { formatDate, formatTime } from '../services/eventsApi'
 import { useGoingTo } from '../context/GoingToContext'
 import { getGoogleCalendarAuthUrl } from '../services/userApi'
@@ -19,6 +21,19 @@ export type EventOverlayEvent = {
   vibe_tags?: string[]
   special_tags?: string[]
   friendsGoing?: FriendUser[]
+  /** Real lat/lng only — omit pseudo coords from rail cards */
+  mapCoords?: { lat: number; lng: number }
+}
+
+type EventApiResponse = {
+  title?: string
+  location?: string | null
+  latitude?: number | null
+  longitude?: number | null
+  description?: string | null
+  date?: string
+  special_tags?: string[]
+  vibe_tags?: string[]
 }
 
 type FullEventData = EventOverlayEvent & {
@@ -43,22 +58,49 @@ function toDateKey(d: string) {
 
 export default function EventOverlay({ event, onClose }: EventOverlayProps) {
   const [fullData, setFullData] = useState<FullEventData>(event)
+  const [mapCoords, setMapCoords] = useState<{ lat: number; lng: number } | undefined>(
+    event.mapCoords,
+  )
   const navigate = useNavigate()
 
   useEffect(() => {
     setFullData(event)
+    setMapCoords(event.mapCoords)
     if (!event.id) return
     api
-      .get<FullEventData>(`/events/${event.id}`)
+      .get<EventApiResponse>(`/events/${event.id}`)
       .then(({ data }) => {
-        if (data && typeof data === 'object') {
-          const normalized = { ...data }
-          // Backend may return raw ISO strings — reformat them so they display cleanly
-          if (normalized.date && normalized.date.includes('T')) {
-            normalized.time = formatTime(normalized.date)
-            normalized.date = formatDate(normalized.date)
+        if (!data || typeof data !== 'object') return
+
+        setFullData((prev) => {
+          const apiLocation = data.location?.trim()
+          const nextAddress =
+            apiLocation && hasMappableAddress(apiLocation)
+              ? apiLocation
+              : hasMappableAddress(prev.address)
+                ? prev.address
+                : apiLocation || prev.address
+
+          const next: FullEventData = {
+            ...prev,
+            name: data.title ?? prev.name,
+            address: nextAddress,
+            description: data.description ?? prev.description,
           }
-          setFullData((prev) => ({ ...prev, ...normalized }))
+
+          if (data.date?.includes('T')) {
+            next.time = formatTime(data.date)
+            next.date = formatDate(data.date)
+          }
+
+          if (data.vibe_tags) next.vibe_tags = data.vibe_tags
+          if (data.special_tags) next.special_tags = data.special_tags
+
+          return next
+        })
+
+        if (hasValidCoords(data.latitude, data.longitude)) {
+          setMapCoords({ lat: data.latitude!, lng: data.longitude! })
         }
       })
       .catch(() => {
@@ -335,22 +377,11 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
               </div>
             </div>
 
-            {/* Secondary image */}
-            <div className="relative aspect-[4/3] overflow-hidden rounded-[14px] bg-stone-200">
-              {fullData.imageUrl && (
-                <img
-                  src={fullData.imageUrl}
-                  alt={fullData.name}
-                  className="h-full w-full object-cover"
-                />
-              )}
-              {/* Expand icon */}
-              <div className="absolute right-3 top-3">
-                <svg width="21" height="21" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M13.125 2.625H18.375M18.375 2.625V7.875M18.375 2.625L12.25 8.75M7.875 18.375H2.625M2.625 18.375V13.125M2.625 18.375L8.75 12.25" stroke="#1E1E1E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </div>
-            </div>
+            <EventLocationMap
+              key={String(fullData.id ?? fullData.address)}
+              address={fullData.address}
+              coords={mapCoords}
+            />
 
             {/* Price + CTA */}
             <div className="flex items-center justify-between">

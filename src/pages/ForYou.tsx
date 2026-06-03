@@ -7,7 +7,7 @@ import EventOverlay from '../components/EventOverlay'
 import FloatingOrbs from '../components/FloatingOrbs'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { applyRailImages } from '../lib/categoryEventImages'
-import { fetchAllEvents, fetchForYouEvents, type DbEvent } from '../services/eventsApi'
+import { fetchAllEvents, fetchForYouEvents, fetchPopularEvents, type DbEvent } from '../services/eventsApi'
 import { fetchFriendsGoingMap } from '../services/friendsApi'
 import { useFavorites } from '../context/FavoritesContext'
 import { useAuth } from '../context/AuthContext'
@@ -139,6 +139,7 @@ function Section({
 
 function ForYou() {
   const [recommendedEvents, setRecommendedEvents] = useState<Card[]>([])
+  const [popularEvents, setPopularEvents] = useState<Card[]>([])
   const [allEvents, setAllEvents] = useState<Card[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -156,10 +157,16 @@ function ForYou() {
   }, [authLoading, user, navigate, promptSignIn])
 
   useEffect(() => {
-    Promise.all([fetchForYouEvents(), fetchAllEvents(), fetchFriendsGoingMap().catch(() => new Map())])
-      .then(([recommended, all, friendsMap]) => {
+    Promise.all([
+      fetchForYouEvents(),
+      fetchPopularEvents(),
+      fetchAllEvents(),
+      fetchFriendsGoingMap().catch(() => new Map()),
+    ])
+      .then(([recommended, popular, all, friendsMap]) => {
         const enrich = (e: DbEvent): DbEvent => ({ ...e, friendsGoing: friendsMap.get(String(e.id)) ?? [] })
         setRecommendedEvents(recommended.map(enrich))
+        setPopularEvents(popular.map(enrich))
         setAllEvents(all.map(enrich))
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load events'))
@@ -187,10 +194,14 @@ function ForYou() {
       },
       {
         title: 'Popular Events In Los Angeles',
-        cards: applyRailImages(chunk(Math.floor((allEvents.length * 2) / 3))),
+        cards: applyRailImages(
+          popularEvents.length > 0
+            ? popularEvents.slice(0, MAX_EVENTS_PER_ROW)
+            : chunk(Math.floor((allEvents.length * 2) / 3)),
+        ),
       },
     ]
-  }, [allEvents, recommendedEvents])
+  }, [allEvents, recommendedEvents, popularEvents])
 
   if (loading) {
     return (

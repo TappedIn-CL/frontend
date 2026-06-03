@@ -877,17 +877,12 @@ function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
     ? (
       <div className="flex flex-wrap gap-2 mt-1">
         {current.map((i) => (
-          <span key={i} className="flex items-center gap-1 text-[13px] rounded-[46px] pl-4 pr-2 py-1 font-sans"
-            style={{ background: colors.interestPillBg, color: colors.interestPillText }}>
+          <span
+            key={i}
+            className="text-[13px] rounded-[46px] px-4 py-1 font-sans"
+            style={{ background: colors.interestPillBg, color: colors.interestPillText }}
+          >
             {i}
-            <button
-              type="button"
-              onClick={async () => { setSaving(true); await onSave(current.filter((x) => x !== i)); setSaving(false) }}
-              className="ml-0.5 leading-none cursor-pointer hover:opacity-60 transition text-[15px]"
-              aria-label={`Remove ${i}`}
-            >
-              ×
-            </button>
           </span>
         ))}
       </div>

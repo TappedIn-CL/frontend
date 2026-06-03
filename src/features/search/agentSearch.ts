@@ -60,11 +60,24 @@ const USE_AGENT_API = true
 
 const API_BASE = 'http://localhost:8000'
 
+// Structured filter selections from FilterModal. Omitted fields mean "no
+// constraint" — the caller only sets a price bound when the user narrowed that
+// side of the slider, so an untouched slider sends nothing.
+export type UIFilters = {
+  category?: string
+  price_min?: number
+  price_max?: number
+  show_free_only?: boolean
+  date_from?: string // "YYYY-MM-DD"
+  date_to?: string   // "YYYY-MM-DD", inclusive of the whole day
+}
+
 export type AgentQueryRequest = {
   query: string
   chips: string[]
   user_lat: number
   user_lng: number
+  ui_filters?: UIFilters
 }
 
 // Freeform phase label streamed from the agent (e.g. "Searching events...")
@@ -121,6 +134,7 @@ async function streamAgentQuery(
         chips: request.chips,
         user_lat: request.user_lat,
         user_lng: request.user_lng,
+        ui_filters: request.ui_filters,
       }),
     })
   } catch (err) {

@@ -5,13 +5,13 @@ import { Heart, SlidersHorizontal } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { APIProvider, AdvancedMarker, Map } from "@vis.gl/react-google-maps";
 import EventOverlay from "../components/EventOverlay";
-import FilterModal from "../components/FilterModal";
+import FilterModal, { MAX_PRICE } from "../components/FilterModal";
 import LoadingSpinner from "../components/LoadingSpinner";
 import type { FilterState } from "../components/FilterModal";
 import { useFavorites } from "../context/FavoritesContext";
 import { useAuth } from "../context/AuthContext";
 import { useAuthPrompt } from "../context/AuthPromptContext";
-import { runAgentSearch } from "../features/search/agentSearch";
+import { runAgentSearch, type UIFilters } from "../features/search/agentSearch";
 import { useLocation as useGeoLocation } from "../context/LocationContext";
 import { applyRailImages } from "../lib/categoryEventImages";
 import { mockEvents } from "../data/mockEvents";
@@ -365,7 +365,7 @@ function Landing() {
   const [filters, setFilters] = useState<FilterState>({
     category: "All",
     priceMin: 0,
-    priceMax: 720,
+    priceMax: MAX_PRICE,
     showFreeOnly: false,
     dateFrom: null,
     dateTo: null,
@@ -443,6 +443,74 @@ function Landing() {
       ),
     );
 
+  // Map the FilterModal state onto the backend ui_filters contract. Price
+  // bounds are only sent when the user narrowed that side of the slider, so an
+  // untouched slider adds no price constraint; free-only overrides the slider.
+  const buildUiFilters = (f: FilterState): UIFilters => {
+    const out: UIFilters = {};
+    if (f.category && f.category !== "All") out.category = f.category;
+    if (f.showFreeOnly) {
+      out.show_free_only = true;
+    } else {
+      if (f.priceMin > 0) out.price_min = f.priceMin;
+      if (f.priceMax < MAX_PRICE) out.price_max = f.priceMax;
+    }
+    if (f.dateFrom) out.date_from = f.dateFrom;
+    if (f.dateTo) out.date_to = f.dateTo;
+    return out;
+  };
+
+  // Runs the agent search for an existing chat turn and streams results into
+  // it. Shared by submitPrompt (new turn) and the filter Save handler (re-runs
+  // the latest turn in place so applying filters updates results, not appends).
+  const runSearchForTurn = async (
+    turnId: number,
+    searchQuery: string,
+    chipsForRequest: string[],
+    uiFilters: UIFilters,
+  ) => {
+    // Prompt for location on submit (first time only); resolves with real
+    // coords or the UCLA fallback on denial — never blocks the search.
+    const { lat, lng } = await requestLocation();
+    await runAgentSearch(
+      {
+        query: searchQuery,
+        chips: chipsForRequest,
+        user_lat: lat,
+        user_lng: lng,
+        ui_filters: uiFilters,
+      },
+      {
+        onPhase: (phase) =>
+          setChatTurns((prev) =>
+            prev.map((t) => (t.id === turnId ? { ...t, phase } : t)),
+          ),
+        onResults: (results) =>
+          setChatTurns((prev) =>
+            prev.map((t) =>
+              t.id === turnId
+                ? {
+                    ...t,
+                    results: applyRailImages(results),
+                    isLoading: false,
+                    phase: undefined,
+                  }
+                : t,
+            ),
+          ),
+        onError: (message) =>
+          setChatTurns((prev) =>
+            prev.map((t) =>
+              t.id === turnId
+                ? { ...t, isLoading: false, error: message, phase: undefined }
+                : t,
+            ),
+          ),
+      },
+      runMockSearch,
+    );
+  };
+
   const submitPrompt = async (
     nextPrompt: string,
     source: "search" | "chat",
@@ -477,40 +545,7 @@ function Landing() {
     setQuery("");
     const chipsForRequest = source === "search" ? selectedChips : [];
     if (source === "search") setSelectedChips([]);
-    // Prompt for location on submit (first time only); resolves with real
-    // coords or the UCLA fallback on denial — never blocks the search.
-    const { lat, lng } = await requestLocation();
-    await runAgentSearch(
-      { query: trimmed, chips: chipsForRequest, user_lat: lat, user_lng: lng },
-      {
-        onPhase: (phase) =>
-          setChatTurns((prev) =>
-            prev.map((t) => (t.id === turnId ? { ...t, phase } : t)),
-          ),
-        onResults: (results) =>
-          setChatTurns((prev) =>
-            prev.map((t) =>
-              t.id === turnId
-                ? {
-                    ...t,
-                    results: applyRailImages(results),
-                    isLoading: false,
-                    phase: undefined,
-                  }
-                : t,
-            ),
-          ),
-        onError: (message) =>
-          setChatTurns((prev) =>
-            prev.map((t) =>
-              t.id === turnId
-                ? { ...t, isLoading: false, error: message, phase: undefined }
-                : t,
-            ),
-          ),
-      },
-      runMockSearch,
-    );
+    await runSearchForTurn(turnId, trimmed, chipsForRequest, buildUiFilters(filters));
   };
 
   const handleSearchSubmit = () => submitPrompt(query, "search");
@@ -566,7 +601,23 @@ function Landing() {
       <FilterModal
         open={filterOpen}
         onClose={() => setFilterOpen(false)}
-        onSave={(f) => setFilters(f)}
+        onSave={(f) => {
+          setFilters(f);
+          // Re-run the most recent query with the new filters, updating that
+          // turn in place rather than appending a redundant one. Pass `f`
+          // explicitly so we don't read stale filter state from setFilters.
+          const latest = chatTurns.at(-1);
+          if (!latest) return;
+          setHappeningNowActive(false);
+          setChatTurns((prev) =>
+            prev.map((t) =>
+              t.id === latest.id
+                ? { ...t, isLoading: true, phase: "Applying filters…", error: undefined }
+                : t,
+            ),
+          );
+          void runSearchForTurn(latest.id, latest.query, [], buildUiFilters(f));
+        }}
         initial={filters}
       />
       {selectedEvent && (

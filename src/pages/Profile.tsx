@@ -17,13 +17,9 @@ import {
   acceptFriendRequest, declineFriendRequest, removeFriend, searchUsers,
   type FriendUser,
 } from '../services/friendsApi'
+import { USER_INTEREST_OPTIONS } from '../lib/interests'
 
 type MainTab = 'favorites' | 'calendar' | 'friends' | 'settings'
-
-const INTEREST_OPTIONS = [
-  'Music', 'Nightlife', 'Sports', 'Food & Drink',
-  'Art & Culture', 'Comedy', 'Wellness', 'Networking', 'Shopping & Fashion',
-]
 
 const LA_NEIGHBORHOODS = [
   'Arts District', 'Atwater Village', 'Bel Air', 'Beverly Hills', 'Boyle Heights',
@@ -881,17 +877,12 @@ function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
     ? (
       <div className="flex flex-wrap gap-2 mt-1">
         {current.map((i) => (
-          <span key={i} className="flex items-center gap-1 text-[13px] rounded-[46px] pl-4 pr-2 py-1 font-sans"
-            style={{ background: colors.interestPillBg, color: colors.interestPillText }}>
+          <span
+            key={i}
+            className="text-[13px] rounded-[46px] px-4 py-1 font-sans"
+            style={{ background: colors.interestPillBg, color: colors.interestPillText }}
+          >
             {i}
-            <button
-              type="button"
-              onClick={async () => { setSaving(true); await onSave(current.filter((x) => x !== i)); setSaving(false) }}
-              className="ml-0.5 leading-none cursor-pointer hover:opacity-60 transition text-[15px]"
-              aria-label={`Remove ${i}`}
-            >
-              ×
-            </button>
           </span>
         ))}
       </div>
@@ -899,9 +890,9 @@ function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
     : '—'
 
   return (
-    <InfoRow label="Interests" displayValue={pills} actionLabel="Edit" isEditing={isEditing} onEdit={onEdit} onCancel={onCancel}>
+    <InfoRow label="Interests" displayValue={isEditing ? null : pills} actionLabel="Edit" isEditing={isEditing} onEdit={onEdit} onCancel={onCancel}>
       <div className="flex flex-wrap gap-2">
-        {INTEREST_OPTIONS.map((interest) => {
+        {USER_INTEREST_OPTIONS.map((interest) => {
           const active = selected.has(interest)
           return (
             <button key={interest} type="button" onClick={() => toggle(interest)}
@@ -912,7 +903,11 @@ function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
           )
         })}
       </div>
-      <SaveBtn saving={saving} onClick={async () => { setSaving(true); await onSave([...selected].filter(Boolean)); setSaving(false) }} />
+      <SaveBtn saving={saving} onClick={async () => {
+        setSaving(true)
+        await onSave([...selected].filter(Boolean))
+        setSaving(false)
+      }} />
     </InfoRow>
   )
 }

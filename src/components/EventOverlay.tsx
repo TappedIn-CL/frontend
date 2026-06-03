@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bookmark, Calendar, CalendarCheck, CalendarPlus, ChevronLeft, Mail, MapPin, Share2, X } from 'lucide-react'
+import { Calendar, CalendarCheck, CalendarPlus, ChevronLeft, Heart, Mail, MapPin, Share2, X } from 'lucide-react'
 import { Star } from 'lucide-react'
 import api from '../api'
-import { formatDate, formatTime } from '../services/eventsApi'
+import EventLocationMap from './EventLocationMap'
+import { hasMappableAddress, hasValidCoords } from '../lib/staticMapUrl'
+import { formatDate, formatPrice, formatTime } from '../services/eventsApi'
 import { useGoingTo } from '../context/GoingToContext'
+import { useFavorites } from '../context/FavoritesContext'
 import { getGoogleCalendarAuthUrl } from '../services/userApi'
 
 type FriendUser = { id: string; username: string | null; avatar_url: string | null }
@@ -15,16 +18,30 @@ export type EventOverlayEvent = {
   time: string
   date: string
   address: string
-  recommendationScore: number
   imageUrl?: string
   description?: string
   vibe_tags?: string[]
   special_tags?: string[]
   friendsGoing?: FriendUser[]
+  /** Real lat/lng only — omit pseudo coords from rail cards */
+  mapCoords?: { lat: number; lng: number }
+}
+
+type EventApiResponse = {
+  title?: string
+  location?: string | null
+  cost: number
+  latitude?: number | null
+  longitude?: number | null
+  description?: string | null
+  date?: string
+  special_tags?: string[]
+  vibe_tags?: string[]
 }
 
 type FullEventData = EventOverlayEvent & {
   longDescription?: string
+  cost?: number
 }
 
 type EventOverlayProps = {
@@ -45,22 +62,50 @@ function toDateKey(d: string) {
 
 export default function EventOverlay({ event, onClose }: EventOverlayProps) {
   const [fullData, setFullData] = useState<FullEventData>(event)
+  const [mapCoords, setMapCoords] = useState<{ lat: number; lng: number } | undefined>(
+    event.mapCoords,
+  )
   const navigate = useNavigate()
 
   useEffect(() => {
     setFullData(event)
+    setMapCoords(event.mapCoords)
     if (!event.id) return
     api
-      .get<FullEventData>(`/events/${event.id}`)
+      .get<EventApiResponse>(`/events/${event.id}`)
       .then(({ data }) => {
-        if (data && typeof data === 'object') {
-          const normalized = { ...data }
-          // Backend may return raw ISO strings — reformat them so they display cleanly
-          if (normalized.date && normalized.date.includes('T')) {
-            normalized.time = formatTime(normalized.date)
-            normalized.date = formatDate(normalized.date)
+        if (!data || typeof data !== 'object') return
+
+        setFullData((prev) => {
+          const apiLocation = data.location?.trim()
+          const nextAddress =
+            apiLocation && hasMappableAddress(apiLocation)
+              ? apiLocation
+              : hasMappableAddress(prev.address)
+                ? prev.address
+                : apiLocation || prev.address
+
+          const next: FullEventData = {
+            ...prev,
+            name: data.title ?? prev.name,
+            address: nextAddress,
+            description: data.description ?? prev.description,
+            cost: data.cost,
           }
-          setFullData((prev) => ({ ...prev, ...normalized }))
+
+          if (data.date?.includes('T')) {
+            next.time = formatTime(data.date)
+            next.date = formatDate(data.date)
+          }
+
+          if (data.vibe_tags) next.vibe_tags = data.vibe_tags
+          if (data.special_tags) next.special_tags = data.special_tags
+
+          return next
+        })
+
+        if (hasValidCoords(data.latitude, data.longitude)) {
+          setMapCoords({ lat: data.latitude!, lng: data.longitude! })
         }
       })
       .catch(() => {
@@ -72,8 +117,10 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
   const description = fullData.longDescription ?? fullData.description
 
   const { isGoing, toggle, syncErrors } = useGoingTo()
+  const { isFavorite, toggle: toggleFavorite } = useFavorites()
   const eventId = fullData.id != null ? String(fullData.id) : undefined
   const going = eventId ? isGoing(eventId) : false
+  const liked = eventId ? isFavorite(eventId) : false
   const syncError = eventId ? syncErrors[eventId] : undefined
   const syncErrorMessage =
     syncError === 'needs_reconnect'
@@ -153,7 +200,21 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                     )}
                   </button>
                 )}
-                <Bookmark className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2.5} />
+                {eventId && (
+                  <button
+                    type="button"
+                    onClick={() => toggleFavorite(eventId)}
+                    aria-label={liked ? 'Remove from saved' : 'Save event'}
+                    aria-pressed={liked}
+                    className="rounded-full p-1 transition hover:bg-stone-100"
+                  >
+                    <Heart
+                      className={`h-9 w-9 ${liked ? 'text-[#ff5656]' : 'stroke-[#1E1E1E]'}`}
+                      strokeWidth={2.5}
+                      fill={liked ? 'currentColor' : 'none'}
+                    />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -195,14 +256,6 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                 )}
               </p>
             )}
-
-            {/* Rating */}
-            <div className="flex items-center gap-1.5">
-              <Star className="h-5 w-5 fill-current text-black" strokeWidth={0} />
-              <span className="text-base font-semibold text-black">
-                {Math.round(fullData.recommendationScore * 10)}%
-              </span>
-            </div>
 
             {/* Friends going */}
             {(fullData.friendsGoing?.length ?? 0) > 0 && (() => {
@@ -314,11 +367,6 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                 </div>
               </div>
             </div>
-
-            {/* Recommended Events placeholder */}
-            <div className="mt-2">
-              <p className="text-xl font-medium text-black">Recommended Events:</p>
-            </div>
           </div>
 
           {/* ── Right: Images + Ticket ── */}
@@ -332,41 +380,21 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                   className="h-full w-full object-cover"
                 />
               )}
-              {/* Carousel arrow */}
-              <div className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/80">
-                <svg width="9" height="14" viewBox="0 0 9 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path fillRule="evenodd" clipRule="evenodd" d="M0.324 13.683C-0.108 13.251-0.108 12.551 0.324 12.119L5.44 7.003 0.324 1.888C-0.108 1.456-0.108 0.756 0.324 0.324 0.756-0.108 1.456-0.108 1.888 0.324L7.785 6.221C8.217 6.653 8.217 7.353 7.785 7.785L1.888 13.683C1.456 14.115 0.756 14.115 0.324 13.683Z" fill="black" />
-                </svg>
-              </div>
-              {/* Dots */}
-              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1">
-                <span className="h-1 w-1 rounded-full bg-[rgba(60,60,67,0.60)]" />
-                <span className="h-1 w-1 rounded-full bg-[rgba(60,60,67,0.18)]" />
-              </div>
             </div>
 
-            {/* Secondary image */}
-            <div className="relative aspect-[4/3] overflow-hidden rounded-[14px] bg-stone-200">
-              {fullData.imageUrl && (
-                <img
-                  src={fullData.imageUrl}
-                  alt={fullData.name}
-                  className="h-full w-full object-cover"
-                />
-              )}
-              {/* Expand icon */}
-              <div className="absolute right-3 top-3">
-                <svg width="21" height="21" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M13.125 2.625H18.375M18.375 2.625V7.875M18.375 2.625L12.25 8.75M7.875 18.375H2.625M2.625 18.375V13.125M2.625 18.375L8.75 12.25" stroke="#1E1E1E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </div>
-            </div>
+            <EventLocationMap
+              key={String(fullData.id ?? fullData.address)}
+              address={fullData.address}
+              coords={mapCoords}
+            />
 
             {/* Price + CTA */}
             <div className="flex items-center justify-between">
               <div className="flex flex-col gap-1">
                 <span className="text-[1.1rem] font-medium text-black">Price</span>
-                <span className="text-[0.95rem] font-medium text-black">From 10.50$</span>
+                <span className="text-[0.95rem] font-medium text-black">
+                  {fullData.cost === undefined ? '...' : formatPrice(fullData.cost)}
+                </span>
               </div>
               <button
                 type="button"

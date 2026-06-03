@@ -4,21 +4,9 @@ import { motion } from 'framer-motion'
 import { useAuth } from '../context/AuthContext'
 import { markOnboardingComplete, clearJustRegistered } from '../services/userApi'
 import logoIcon from '../assets/logo-icon.png'
+import { ONBOARDING_INTERESTS } from '../lib/interests'
 
 type Step = 'info' | 'interests'
-
-// Categories match the Figma — PNGs go in public/interests/
-const INTERESTS = [
-  { id: 'culture',    label: 'Culture',     img: '/interests/culture.png' },
-  { id: 'food',       label: 'Food & Drink', img: '/interests/food.png' },
-  { id: 'wellness',   label: 'Wellness',    img: '/interests/wellness.png' },
-  { id: 'sports',     label: 'Sports',      img: '/interests/sports.png' },
-  { id: 'nightlife',  label: 'Nightlife',   img: '/interests/nightlife.png' },
-  { id: 'networking', label: 'Networking',  img: '/interests/networking.png' },
-  { id: 'music',      label: 'Music',       img: '/interests/music.png' },
-  { id: 'dates',      label: 'Dates',       img: '/interests/dates.png' },
-  { id: 'crafts',     label: 'Crafts',      img: '/interests/crafts.png' },
-]
 
 const MONTHS = [
   'January','February','March','April','May','June',
@@ -68,10 +56,10 @@ export default function Onboarding() {
 
   const step1Complete = username.trim() && month && day && year && gender.trim()
 
-  const toggleInterest = (id: string) => {
+  const toggleInterest = (label: string) => {
     setSelected(prev => {
       const next = new Set(prev)
-      if (next.has(id)) next.delete(id); else next.add(id)
+      if (next.has(label)) next.delete(label); else next.add(label)
       return next
     })
   }
@@ -235,12 +223,12 @@ export default function Onboarding() {
             gridTemplateColumns: 'repeat(3, 151px)',
             gap: '10px',
           }}>
-            {INTERESTS.map((interest, i) => {
-              const isSelected = selected.has(interest.id)
+            {ONBOARDING_INTERESTS.map((interest, i) => {
+              const isSelected = selected.has(interest.label)
               return (
                 <motion.button
-                  key={interest.id}
-                  onClick={() => toggleInterest(interest.id)}
+                  key={interest.label}
+                  onClick={() => toggleInterest(interest.label)}
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: 0.3, delay: i * 0.04 }}

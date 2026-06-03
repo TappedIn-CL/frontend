@@ -9,7 +9,6 @@ type FriendUser = { id: string; username: string | null; avatar_url: string | nu
 export type EventCardProps = {
   imageUrl?: string
   name: string
-  recommendationScore: number
   time: string
   date: string
   address: string
@@ -22,7 +21,6 @@ export type EventCardProps = {
 export default function EventCard({
   imageUrl,
   name,
-  recommendationScore,
   time,
   date,
   address,
@@ -33,7 +31,6 @@ export default function EventCard({
 }: EventCardProps) {
   const visibleFriends = (friendsGoing ?? []).slice(0, 4)
   const friendCount = (friendsGoing ?? []).length
-  const scorePercent = `${Math.round(recommendationScore * 10)}%`
   const [imgSrc, setImgSrc] = useState(imageUrl)
   const navigate = useNavigate()
 
@@ -115,17 +112,9 @@ export default function EventCard({
 
       {/* Info */}
       <div className="absolute bottom-0 left-3 right-3 top-55.25 flex flex-col gap-1.5">
-        {/* Name + score badge */}
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="line-clamp-1 font-bold text-[21px] leading-none text-black" style={{ fontFamily: 'Geist, Inter, sans-serif' }}>
-            {name}
-          </h3>
-          <div className="flex h-9.5 w-9.5 shrink-0 items-center justify-center rounded-full bg-[#ff5656]">
-            <span className="font-bold text-[13px] leading-none text-white" style={{ fontFamily: 'Geist, Inter, sans-serif' }}>
-              {scorePercent}
-            </span>
-          </div>
-        </div>
+        <h3 className="line-clamp-1 font-bold text-[21px] leading-none text-black" style={{ fontFamily: 'Geist, Inter, sans-serif' }}>
+          {name}
+        </h3>
 
         {/* Details */}
         <p className="truncate text-[15px] leading-none" style={{ color: '#5c5d6b', fontFamily: 'Geist, Inter, sans-serif' }}>

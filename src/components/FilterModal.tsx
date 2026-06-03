@@ -21,7 +21,7 @@ const CATEGORIES = [
   { id: 'Nightlife', icon: Moon, color: '#9D4EDD' },
   { id: 'Sports', icon: Flame, color: '#F77F00' },
   { id: 'Food & Drink', icon: UtensilsCrossed, color: '#06A77D' },
-  { id: 'Art & Culture', icon: Palette, color: '#0077B6' },
+  { id: 'Arts', icon: Palette, color: '#0077B6' },
   { id: 'Comedy', icon: Laugh, color: '#F9C74F' },
   { id: 'Wellness', icon: Leaf, color: '#52B788' },
   { id: 'Networking', icon: Users, color: '#577590' },
@@ -46,7 +46,7 @@ interface FilterModalProps {
   initial?: Partial<FilterState>
 }
 
-const MAX_PRICE = 1000
+export const MAX_PRICE = 1000
 
 const MOCK_LOCATIONS = [
   { id: '1', name: 'Modern Arts Center', area: 'Downtown district', distance: '2.5 km away' },
@@ -90,7 +90,7 @@ function getCalendarDays(year: number, month: number) {
 export default function FilterModal({ open, onClose, onSave, initial }: FilterModalProps) {
   const [category, setCategory] = useState<CategoryId>(initial?.category ?? 'All')
   const [priceMin, setPriceMin] = useState(initial?.priceMin ?? 0)
-  const [priceMax, setPriceMax] = useState(initial?.priceMax ?? 720)
+  const [priceMax, setPriceMax] = useState(initial?.priceMax ?? MAX_PRICE)
   const [showFreeOnly, setShowFreeOnly] = useState(initial?.showFreeOnly ?? false)
   const [dateFrom, setDateFrom] = useState<string | null>(initial?.dateFrom ?? null)
   const [dateTo, setDateTo] = useState<string | null>(initial?.dateTo ?? null)

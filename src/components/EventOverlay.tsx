@@ -28,6 +28,7 @@ export type EventOverlayEvent = {
 type EventApiResponse = {
   title?: string
   location?: string | null
+  cost: number
   latitude?: number | null
   longitude?: number | null
   description?: string | null

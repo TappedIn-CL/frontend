@@ -88,6 +88,10 @@ export function formatTime(iso: string | null): string {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${ampm}`
 }
 
+export function formatPrice(cost: number | null | undefined): string {
+  return !cost ? 'Free' : `$${cost.toFixed(2)}`
+}
+
 // Spread markers around LA using a deterministic offset from the event ID
 export function pseudoCoords(id: string, idx: number): { lat: number; lng: number } {
   const a = id.charCodeAt(0) + idx

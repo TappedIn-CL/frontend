@@ -5,7 +5,7 @@ import { Star } from 'lucide-react'
 import api from '../api'
 import EventLocationMap from './EventLocationMap'
 import { hasMappableAddress, hasValidCoords } from '../lib/staticMapUrl'
-import { formatDate, formatTime } from '../services/eventsApi'
+import { formatDate, formatPrice, formatTime } from '../services/eventsApi'
 import { useGoingTo } from '../context/GoingToContext'
 import { useFavorites } from '../context/FavoritesContext'
 import { getGoogleCalendarAuthUrl } from '../services/userApi'
@@ -30,6 +30,7 @@ export type EventOverlayEvent = {
 type EventApiResponse = {
   title?: string
   location?: string | null
+  cost: number
   latitude?: number | null
   longitude?: number | null
   description?: string | null
@@ -40,6 +41,7 @@ type EventApiResponse = {
 
 type FullEventData = EventOverlayEvent & {
   longDescription?: string
+  cost?: number
 }
 
 type EventOverlayProps = {
@@ -88,6 +90,7 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
             name: data.title ?? prev.name,
             address: nextAddress,
             description: data.description ?? prev.description,
+            cost: data.cost,
           }
 
           if (data.date?.includes('T')) {
@@ -389,7 +392,9 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
             <div className="flex items-center justify-between">
               <div className="flex flex-col gap-1">
                 <span className="text-[1.1rem] font-medium text-black">Price</span>
-                <span className="text-[0.95rem] font-medium text-black">From 10.50$</span>
+                <span className="text-[0.95rem] font-medium text-black">
+                  {fullData.cost === undefined ? '...' : formatPrice(fullData.cost)}
+                </span>
               </div>
               <button
                 type="button"

@@ -9,15 +9,15 @@ type Step = 'info' | 'interests'
 
 // Categories match the Figma — PNGs go in public/interests/
 const INTERESTS = [
-  { id: 'culture',    label: 'Culture',     img: '/interests/culture.png' },
+  { id: 'comedy',     label: 'Comedy',      img: '/interests/culture.png' },
   { id: 'food',       label: 'Food & Drink', img: '/interests/food.png' },
   { id: 'wellness',   label: 'Wellness',    img: '/interests/wellness.png' },
   { id: 'sports',     label: 'Sports',      img: '/interests/sports.png' },
   { id: 'nightlife',  label: 'Nightlife',   img: '/interests/nightlife.png' },
   { id: 'networking', label: 'Networking',  img: '/interests/networking.png' },
   { id: 'music',      label: 'Music',       img: '/interests/music.png' },
-  { id: 'dates',      label: 'Dates',       img: '/interests/dates.png' },
-  { id: 'crafts',     label: 'Crafts',      img: '/interests/crafts.png' },
+  { id: 'fashion',    label: 'Fashion',     img: '/interests/dates.png' },
+  { id: 'arts',       label: 'Arts',        img: '/interests/crafts.png' },
 ]
 
 const MONTHS = [

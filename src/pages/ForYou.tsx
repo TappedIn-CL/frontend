@@ -118,7 +118,6 @@ function Section({
                   <EventCard
                     imageUrl={card.imageUrl}
                     name={card.name}
-                    recommendationScore={card.recommendationScore}
                     time={card.time}
                     date={card.date}
                     address={card.address}

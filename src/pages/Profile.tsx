@@ -512,7 +512,6 @@ function FavoritesGrid({
             <EventCard
               imageUrl={event.imageUrl}
               name={event.name}
-              recommendationScore={event.recommendationScore}
               time={event.time}
               date={event.date}
               address={event.address}

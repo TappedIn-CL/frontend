@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from "framer-motion";
 import FloatingOrbs from "../components/FloatingOrbs";
-import { Heart, SlidersHorizontal, Star } from "lucide-react";
+import { Heart, SlidersHorizontal } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { APIProvider, AdvancedMarker, Map } from "@vis.gl/react-google-maps";
 import EventOverlay from "../components/EventOverlay";
@@ -33,7 +33,6 @@ type SearchEvent = {
   imageUrl?: string;
   imageVariant?: number;
   name: string;
-  recommendationScore: number;
   time: string;
   date: string;
   address: string;
@@ -95,7 +94,6 @@ const searchEvents: SearchEvent[] = [
     imageUrl:
       "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=800&q=80",
     name: "Sunset Mixer",
-    recommendationScore: 8.4,
     time: "6:00-9:00 PM",
     date: "04/22/2026",
     address: "330 De Neve Dr, Los Angeles, CA 90024",
@@ -115,7 +113,6 @@ const searchEvents: SearchEvent[] = [
     imageUrl:
       "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=800&q=80",
     name: "Rooftop DJ Night",
-    recommendationScore: 9.1,
     time: "9:00-11:30 PM",
     date: "04/24/2026",
     address: "500 S Grand Ave, Los Angeles, CA 90071",
@@ -135,7 +132,6 @@ const searchEvents: SearchEvent[] = [
     imageUrl:
       "https://images.unsplash.com/photo-1517457373958-b7bdd4587205?w=800&q=80",
     name: "Sound Bath Social",
-    recommendationScore: 8.8,
     time: "7:00-8:30 PM",
     date: "04/26/2026",
     address: "8512 Melrose Ave, West Hollywood, CA 90069",
@@ -154,7 +150,6 @@ const searchEvents: SearchEvent[] = [
     id: "4",
     imageUrl: mockEvents[1]?.images?.[0],
     name: "DTLA Coffee Crawl",
-    recommendationScore: 8.7,
     time: "10:00 AM-12:30 PM",
     date: "04/25/2026",
     address: "Arts District, Los Angeles, CA 90013",
@@ -173,7 +168,6 @@ const searchEvents: SearchEvent[] = [
     id: "5",
     imageUrl: mockEvents[2]?.images?.[0],
     name: "Venice Boardwalk Run Club",
-    recommendationScore: 8.2,
     time: "8:00-9:30 AM",
     date: "04/27/2026",
     address: "1800 Ocean Front Walk, Venice, CA 90291",
@@ -192,7 +186,6 @@ const searchEvents: SearchEvent[] = [
     id: "6",
     imageUrl: mockEvents[0]?.images?.[0],
     name: "Silver Lake Sunset Picnic",
-    recommendationScore: 8.9,
     time: "6:30-8:30 PM",
     date: "04/23/2026",
     address: "2450 Glendale Blvd, Los Angeles, CA 90039",
@@ -330,19 +323,13 @@ function ResultCard({
           </motion.button>
         </div>
         <div className="flex flex-col gap-2.5 p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="font-semibold tracking-tight text-black leading-snug">
-                {event.name}
-              </p>
-              <p className="mt-0.5 text-[13px] text-stone-500">
-                {event.category} · {event.locationName}
-              </p>
-            </div>
-            <div className="flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 shrink-0">
-              <Star className="h-3 w-3 fill-current" strokeWidth={0} />
-              {event.recommendationScore.toFixed(1)}
-            </div>
+          <div>
+            <p className="font-semibold tracking-tight text-black leading-snug">
+              {event.name}
+            </p>
+            <p className="mt-0.5 text-[13px] text-stone-500">
+              {event.category} · {event.locationName}
+            </p>
           </div>
           <p className="text-[13px] leading-5 text-stone-600 line-clamp-2">
             {event.description}

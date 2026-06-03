@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Bookmark, Calendar, CalendarCheck, CalendarPlus, ChevronLeft, Mail, MapPin, Share2, X } from 'lucide-react'
-import { Star } from 'lucide-react'
 import api from '../api'
 import { formatDate, formatTime } from '../services/eventsApi'
 import { useGoingTo } from '../context/GoingToContext'
@@ -15,7 +14,6 @@ export type EventOverlayEvent = {
   time: string
   date: string
   address: string
-  recommendationScore: number
   imageUrl?: string
   description?: string
   vibe_tags?: string[]
@@ -195,14 +193,6 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                 )}
               </p>
             )}
-
-            {/* Rating */}
-            <div className="flex items-center gap-1.5">
-              <Star className="h-5 w-5 fill-current text-black" strokeWidth={0} />
-              <span className="text-base font-semibold text-black">
-                {Math.round(fullData.recommendationScore * 10)}%
-              </span>
-            </div>
 
             {/* Friends going */}
             {(fullData.friendsGoing?.length ?? 0) > 0 && (() => {

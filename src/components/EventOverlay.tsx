@@ -39,6 +39,7 @@ type EventApiResponse = {
 
 type FullEventData = EventOverlayEvent & {
   longDescription?: string
+  cost?: number
 }
 
 type EventOverlayProps = {

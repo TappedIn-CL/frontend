@@ -13,7 +13,7 @@ import { uploadAvatar, fetchGoingTo, getGoogleCalendarAuthUrl } from '../service
 import { applyRailImages } from '../lib/categoryEventImages'
 import { fetchEventsByIds, type DbEvent } from '../services/eventsApi'
 import {
-  fetchFriends, fetchFriendRequests, sendFriendRequest,
+  fetchFriends, fetchFriendRequests, fetchSentFriendRequests, sendFriendRequest,
   acceptFriendRequest, declineFriendRequest, removeFriend, searchUsers,
   type FriendUser,
 } from '../services/friendsApi'
@@ -1224,12 +1224,18 @@ function FriendsTab({
   const [searching, setSearching] = useState(false)
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const [sentRequestIds, setSentRequestIds] = useState<Set<string>>(() => new Set())
 
   const refresh = useCallback(async () => {
     setLoading(true)
-    const [f, r] = await Promise.all([fetchFriends(), fetchFriendRequests()])
+    const [f, r, sent] = await Promise.all([
+      fetchFriends(),
+      fetchFriendRequests(),
+      fetchSentFriendRequests(),
+    ])
     setFriends(f)
     setRequests(r)
+    setSentRequestIds(new Set(sent.map((u) => u.id)))
     setLoading(false)
   }, [])
 
@@ -1246,9 +1252,18 @@ function FriendsTab({
     return () => clearTimeout(timer)
   }, [searchQuery, currentUserId])
 
+  const markRequestSent = (userId: string) => {
+    setSentRequestIds((prev) => new Set(prev).add(userId))
+  }
+
   const handleSendRequest = async (userId: string) => {
     setActionLoading(userId)
-    try { await sendFriendRequest(userId) } catch { /* already sent */ }
+    try {
+      await sendFriendRequest(userId)
+      markRequestSent(userId)
+    } catch {
+      markRequestSent(userId)
+    }
     setActionLoading(null)
   }
 
@@ -1334,6 +1349,7 @@ function FriendsTab({
                 )}
                 {searchResults.map((u) => {
                   const alreadyFriend = friends.some(f => f.id === u.id)
+                  const requestSent = sentRequestIds.has(u.id)
                   return (
                     <div key={u.id} className="flex items-center justify-between">
                       <div className="flex items-center gap-5">
@@ -1342,6 +1358,8 @@ function FriendsTab({
                       </div>
                       {alreadyFriend ? (
                         <span className="text-[14px] text-stone-400 font-sans">Already friends</span>
+                      ) : requestSent ? (
+                        <span className="text-[14px] text-stone-400 font-sans px-4 py-2">Sent</span>
                       ) : (
                         <button
                           type="button"

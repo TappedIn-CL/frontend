@@ -186,6 +186,14 @@ export async function fetchForYouEvents(): Promise<DbEvent[]> {
   return (data?.events ?? []).map((e, i) => hydratedToDbEvent(e, i))
 }
 
+/**
+ * Fetches popular upcoming events from GET /agent/popular (most saved).
+ */
+export async function fetchPopularEvents(): Promise<DbEvent[]> {
+  const { data } = await api.get<{ events: HydratedEvent[] }>('/agent/popular')
+  return (data?.events ?? []).map((e, i) => hydratedToDbEvent(e, i))
+}
+
 export async function fetchAllEvents(limit = 60): Promise<DbEvent[]> {
   const { data, error } = await supabase
     .from('events')

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Calendar, CalendarCheck, CalendarPlus, ChevronLeft, Heart, Mail, MapPin, Share2, X } from 'lucide-react'
-import { Star } from 'lucide-react'
 import api from '../api'
 import EventLocationMap from './EventLocationMap'
 import { hasMappableAddress, hasValidCoords } from '../lib/staticMapUrl'

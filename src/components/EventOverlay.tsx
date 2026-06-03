@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bookmark, Calendar, CalendarCheck, CalendarPlus, ChevronLeft, Mail, MapPin, Share2, X } from 'lucide-react'
+import { Calendar, CalendarCheck, CalendarPlus, ChevronLeft, Heart, Mail, MapPin, Share2, X } from 'lucide-react'
+import { Star } from 'lucide-react'
 import api from '../api'
 import EventLocationMap from './EventLocationMap'
 import { hasMappableAddress, hasValidCoords } from '../lib/staticMapUrl'
 import { formatDate, formatTime } from '../services/eventsApi'
 import { useGoingTo } from '../context/GoingToContext'
+import { useFavorites } from '../context/FavoritesContext'
 import { getGoogleCalendarAuthUrl } from '../services/userApi'
 
 type FriendUser = { id: string; username: string | null; avatar_url: string | null }
@@ -112,8 +114,10 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
   const description = fullData.longDescription ?? fullData.description
 
   const { isGoing, toggle, syncErrors } = useGoingTo()
+  const { isFavorite, toggle: toggleFavorite } = useFavorites()
   const eventId = fullData.id != null ? String(fullData.id) : undefined
   const going = eventId ? isGoing(eventId) : false
+  const liked = eventId ? isFavorite(eventId) : false
   const syncError = eventId ? syncErrors[eventId] : undefined
   const syncErrorMessage =
     syncError === 'needs_reconnect'
@@ -193,7 +197,21 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                     )}
                   </button>
                 )}
-                <Bookmark className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2.5} />
+                {eventId && (
+                  <button
+                    type="button"
+                    onClick={() => toggleFavorite(eventId)}
+                    aria-label={liked ? 'Remove from saved' : 'Save event'}
+                    aria-pressed={liked}
+                    className="rounded-full p-1 transition hover:bg-stone-100"
+                  >
+                    <Heart
+                      className={`h-9 w-9 ${liked ? 'text-[#ff5656]' : 'stroke-[#1E1E1E]'}`}
+                      strokeWidth={2.5}
+                      fill={liked ? 'currentColor' : 'none'}
+                    />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -345,11 +363,6 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                   </button>
                 </div>
               </div>
-            </div>
-
-            {/* Recommended Events placeholder */}
-            <div className="mt-2">
-              <p className="text-xl font-medium text-black">Recommended Events:</p>
             </div>
           </div>
 

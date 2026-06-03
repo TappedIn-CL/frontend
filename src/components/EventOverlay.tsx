@@ -364,17 +364,6 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                   className="h-full w-full object-cover"
                 />
               )}
-              {/* Carousel arrow */}
-              <div className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/80">
-                <svg width="9" height="14" viewBox="0 0 9 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path fillRule="evenodd" clipRule="evenodd" d="M0.324 13.683C-0.108 13.251-0.108 12.551 0.324 12.119L5.44 7.003 0.324 1.888C-0.108 1.456-0.108 0.756 0.324 0.324 0.756-0.108 1.456-0.108 1.888 0.324L7.785 6.221C8.217 6.653 8.217 7.353 7.785 7.785L1.888 13.683C1.456 14.115 0.756 14.115 0.324 13.683Z" fill="black" />
-                </svg>
-              </div>
-              {/* Dots */}
-              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1">
-                <span className="h-1 w-1 rounded-full bg-[rgba(60,60,67,0.60)]" />
-                <span className="h-1 w-1 rounded-full bg-[rgba(60,60,67,0.18)]" />
-              </div>
             </div>
 
             <EventLocationMap

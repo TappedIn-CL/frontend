@@ -4,7 +4,7 @@ import { Bookmark, Calendar, CalendarCheck, CalendarPlus, ChevronLeft, Mail, Map
 import api from '../api'
 import EventLocationMap from './EventLocationMap'
 import { hasMappableAddress, hasValidCoords } from '../lib/staticMapUrl'
-import { formatDate, formatTime } from '../services/eventsApi'
+import { formatDate, formatPrice, formatTime } from '../services/eventsApi'
 import { useGoingTo } from '../context/GoingToContext'
 import { getGoogleCalendarAuthUrl } from '../services/userApi'
 
@@ -88,6 +88,7 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
             name: data.title ?? prev.name,
             address: nextAddress,
             description: data.description ?? prev.description,
+            cost: data.cost,
           }
 
           if (data.date?.includes('T')) {
@@ -378,7 +379,9 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
             <div className="flex items-center justify-between">
               <div className="flex flex-col gap-1">
                 <span className="text-[1.1rem] font-medium text-black">Price</span>
-                <span className="text-[0.95rem] font-medium text-black">From 10.50$</span>
+                <span className="text-[0.95rem] font-medium text-black">
+                  {fullData.cost === undefined ? '...' : formatPrice(fullData.cost)}
+                </span>
               </div>
               <button
                 type="button"

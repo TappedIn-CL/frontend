@@ -29,7 +29,7 @@ function ScrollButton({
       type="button"
       onClick={onClick}
       aria-label={direction === 'left' ? 'Scroll events left' : 'Scroll events right'}
-      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-200 text-stone-700 transition hover:bg-stone-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-500"
+      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/7 bg-white text-stone-600 shadow-sm transition hover:bg-stone-50 hover:shadow-md active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400"
     >
       <Icon className="h-5 w-5" strokeWidth={2.5} />
     </button>
@@ -80,12 +80,12 @@ function Section({
     >
       {/* Section header */}
       <div className="mb-7.5 flex items-center justify-between">
-        <h2
-          className="font-bold text-[30px] leading-none text-black"
-          style={{ fontFamily: 'Geist, Inter, sans-serif' }}
-        >
-          {title}
-        </h2>
+        <div className="flex items-center gap-3">
+          <span className="h-2 w-2 rounded-full bg-[#f6ad23]" />
+          <h2 className="font-bold text-[26px] leading-none tracking-tight text-black">
+            {title}
+          </h2>
+        </div>
         <div className="flex items-center gap-2">
           <ScrollButton direction="left" onClick={() => scrollRow('left')} />
           <ScrollButton direction="right" onClick={() => scrollRow('right')} />

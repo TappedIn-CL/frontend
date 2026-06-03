@@ -92,7 +92,7 @@ function Layout() {
                   <Link
                     to={to}
                     state={linkState}
-                    className="inline-flex h-10.75 w-30.25 items-center justify-center rounded-[70px] bg-black px-5 font-semibold text-[15.4px] leading-normal text-white"
+                    className="inline-flex h-10.75 w-30.25 items-center justify-center rounded-[70px] bg-black px-5 font-semibold text-[14px] tracking-wide leading-normal text-white shadow-[0_2px_12px_rgba(0,0,0,0.2)] transition hover:shadow-[0_4px_20px_rgba(0,0,0,0.28)]"
                   >
                     {label}
                   </Link>
@@ -106,7 +106,7 @@ function Layout() {
                 whileHover={{ scale: 1.1, boxShadow: '0 0 18px rgba(255,255,255,0.85)' }}
                 whileTap={{ scale: 0.94 }}
                 transition={{ type: 'spring', stiffness: 340, damping: 20 }}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-full overflow-hidden border border-gray-200 bg-gray-100 cursor-pointer"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-full overflow-hidden border-2 border-black/8 bg-stone-100 shadow-sm transition hover:border-black/20 hover:shadow-md"
                 aria-label={user ? 'Go to profile' : 'Sign in'}
               >
                 {user ? (
@@ -149,50 +149,6 @@ function Layout() {
         <Outlet />
       </main>
 
-      <style>{`
-        .profile-btn-wrapper {
-          position: relative;
-        }
-
-        .profile-popover {
-          position: absolute;
-          top: calc(100% + 8px);
-          right: 0;
-          background: #fff;
-          border: 1px solid #e5e7eb;
-          border-radius: 10px;
-          box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-          padding: 6px;
-          min-width: 110px;
-          z-index: 50;
-          animation: popoverIn 0.12s ease;
-        }
-
-        .profile-popover-btn {
-          display: block;
-          width: 100%;
-          padding: 8px 16px;
-          border-radius: 7px;
-          border: none;
-          background: transparent;
-          font-family: Inter, -apple-system, sans-serif;
-          font-size: 15px;
-          font-weight: 500;
-          color: #111;
-          cursor: pointer;
-          text-align: center;
-          transition: background 0.12s;
-          white-space: nowrap;
-        }
-        .profile-popover-btn:hover {
-          background: #f3f4f6;
-        }
-
-        @keyframes popoverIn {
-          from { opacity: 0; transform: translateY(-4px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-      `}</style>
     </div>
   )
 }

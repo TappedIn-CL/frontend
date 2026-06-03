@@ -29,7 +29,6 @@ export type DbEvent = {
   tags: string[]
   imageUrl?: string
   imageVariant?: number
-  recommendationScore: number
   coords: { lat: number; lng: number }
   marker: { top: string; left: string }
   friendsGoing?: FriendUser[]
@@ -121,7 +120,6 @@ function toDbEvent(raw: RawEvent, idx: number): DbEvent {
     special_tags: specialTags,
     vibe_tags: vibeTags,
     tags: [raw.category.toLowerCase()],
-    recommendationScore: parseFloat((8.0 + (idx % 10) * 0.1).toFixed(1)),
     coords: pseudoCoords(raw.id, idx),
     marker: pseudoMarker(idx),
   }
@@ -151,12 +149,6 @@ type HydratedEvent = {
 function hydratedToDbEvent(e: HydratedEvent, idx: number): DbEvent {
   const priceLabel = !e.price_min || e.price_min === 0 ? 'Free' : `$${e.price_min}`
   const locationName = e.venue_name ?? e.address?.split(',')[0]?.trim() ?? 'Los Angeles'
-  // Convert Pinecone cosine score (0–1) to a display score (0–10).
-  // Falls back to a placeholder for non-personalised events.
-  const recommendationScore =
-    e.score != null
-      ? parseFloat((e.score * 10).toFixed(1))
-      : parseFloat((8.0 + (idx % 10) * 0.1).toFixed(1))
   return {
     id: e.id,
     name: e.title,
@@ -171,7 +163,6 @@ function hydratedToDbEvent(e: HydratedEvent, idx: number): DbEvent {
     vibe_tags: e.vibe_tags ?? [],
     tags: [e.category?.toLowerCase() ?? 'other'],
     imageUrl: e.image_url ?? undefined,
-    recommendationScore,
     coords: pseudoCoords(e.id, idx),
     marker: pseudoMarker(idx),
   }
@@ -233,7 +224,6 @@ export async function fetchEventsByIds(ids: string[]): Promise<DbEvent[]> {
       special_tags: event.tags ?? [],
       vibe_tags: event.vibe_tags ?? [],
       tags: event.category ? [event.category.toLowerCase()] : [],
-      recommendationScore: parseFloat((8.0 + (index % 10) * 0.1).toFixed(1)),
       coords: pseudoCoords(event.id, index),
       marker: pseudoMarker(index),
       imageUrl: event.image_url ?? undefined,

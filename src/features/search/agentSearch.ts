@@ -40,7 +40,6 @@ function adaptEvent(e: BackendEvent, idx: number): AgentEventResult {
     id: e.id,
     imageUrl: e.image_url ?? undefined,
     name: e.title,
-    recommendationScore: e.score,
     time: formatTime(e.start_time),
     date: formatDate(e.start_time),
     address: e.address ?? '',
@@ -76,7 +75,6 @@ export type AgentEventResult = {
   id: string
   imageUrl?: string
   name: string
-  recommendationScore: number
   time: string
   date: string
   address: string

@@ -37,16 +37,30 @@ export function resolveMapTarget(
   return null
 }
 
-export function externalMapUrl(
+/** Query string for a target — `lat,lng` when we have coords, else the address. */
+function targetQuery(target: MapTarget): string {
+  return target.kind === 'coords' ? `${target.lat},${target.lng}` : target.address
+}
+
+/**
+ * Google Maps Static API image URL for a target. Returns null when no API key
+ * is configured so the caller can render a fallback. Google geocodes the
+ * address itself, so no client-side geocoding is needed.
+ */
+export function buildGoogleStaticMapUrl(
   target: MapTarget,
-  center?: { lat: number; lng: number } | null,
-): string {
-  if (center) {
-    return `https://www.openstreetmap.org/?mlat=${center.lat}&mlon=${center.lng}#map=15/${center.lat}/${center.lng}`
-  }
-  const query =
-    target.kind === 'coords'
-      ? `${target.lat},${target.lng}`
-      : target.address
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
+  apiKey: string,
+): string | null {
+  if (!apiKey) return null
+  const center = encodeURIComponent(targetQuery(target))
+  return (
+    'https://maps.googleapis.com/maps/api/staticmap' +
+    `?center=${center}&zoom=15&size=600x450&scale=2&maptype=roadmap` +
+    `&markers=${encodeURIComponent('color:red|')}${center}&key=${apiKey}`
+  )
+}
+
+/** Link target for the "open in maps" expand button. */
+export function externalMapUrl(target: MapTarget): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(targetQuery(target))}`
 }

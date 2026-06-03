@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { MapPin } from 'lucide-react'
-import { geocodeAddress, osmEmbedUrl } from '../lib/openStreetMap'
 import {
+  buildGoogleStaticMapUrl,
   externalMapUrl,
   hasMappableAddress,
   resolveMapTarget,
-  type MapTarget,
 } from '../lib/staticMapUrl'
 
 type EventLocationMapProps = {
@@ -13,115 +12,47 @@ type EventLocationMapProps = {
   coords?: { lat: number; lng: number }
 }
 
-type MapCenter = { lat: number; lng: number }
+const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? ''
 
 export default function EventLocationMap({ address, coords }: EventLocationMapProps) {
   const target = resolveMapTarget(address, coords)
-  const [center, setCenter] = useState<MapCenter | null>(null)
-  const [loading, setLoading] = useState(false)
+  const mapUrl = target ? buildGoogleStaticMapUrl(target, GOOGLE_MAPS_API_KEY) : null
   const [failed, setFailed] = useState(false)
 
-  const targetKey = target
-    ? target.kind === 'coords'
-      ? `coords:${target.lat},${target.lng}`
-      : `addr:${target.address}`
-    : 'none'
-
-  useEffect(() => {
-    if (!target) {
-      setCenter(null)
-      setLoading(false)
-      setFailed(false)
-      return
-    }
-
-    if (target.kind === 'coords') {
-      setCenter({ lat: target.lat, lng: target.lng })
-      setLoading(false)
-      setFailed(false)
-      return
-    }
-
-    let cancelled = false
-    setLoading(true)
-    setFailed(false)
-    setCenter(null)
-
-    geocodeAddress(target.address).then((result) => {
-      if (cancelled) return
-      setLoading(false)
-      if (result) {
-        setCenter(result)
-      } else {
-        setFailed(true)
-      }
-    })
-
-    return () => {
-      cancelled = true
-    }
-  }, [targetKey])
-
-  if (!target) {
+  // No mappable location, no API key, or the tile failed to load → show a fallback.
+  if (!target || !mapUrl || failed) {
     return (
       <div className="relative flex aspect-[4/3] flex-col items-center justify-center gap-2 overflow-hidden rounded-[14px] bg-stone-200 px-4 text-center">
         <MapPin className="h-10 w-10 stroke-stone-400" strokeWidth={1.5} />
-        <p className="text-sm font-medium text-stone-500">Location not available</p>
-      </div>
-    )
-  }
-
-  if (loading) {
-    return (
-      <div className="relative flex aspect-[4/3] flex-col items-center justify-center gap-2 overflow-hidden rounded-[14px] bg-stone-200">
-        <MapPin className="h-8 w-8 animate-pulse stroke-stone-400" strokeWidth={1.5} />
-        <p className="text-sm font-medium text-stone-500">Loading map…</p>
-      </div>
-    )
-  }
-
-  if (failed || !center) {
-    return (
-      <div className="relative aspect-[4/3] overflow-hidden rounded-[14px] bg-stone-200">
-        <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
-          <MapPin className="h-10 w-10 stroke-stone-400" strokeWidth={1.5} />
-          <p className="text-sm font-medium text-stone-500">Map unavailable</p>
-          {hasMappableAddress(address) && (
-            <p className="line-clamp-2 text-xs text-stone-400">{address}</p>
-          )}
-        </div>
-        <ExpandLink target={target} center={center} />
+        <p className="text-sm font-medium text-stone-500">
+          {target ? 'Map unavailable' : 'Location not available'}
+        </p>
+        {target && hasMappableAddress(address) && (
+          <p className="line-clamp-2 text-xs text-stone-400">{address}</p>
+        )}
+        {target && <ExpandLink href={externalMapUrl(target)} />}
       </div>
     )
   }
 
   return (
     <div className="relative aspect-[4/3] overflow-hidden rounded-[14px] bg-stone-200">
-      <iframe
-        title="Event location map"
-        src={osmEmbedUrl(center.lat, center.lng)}
-        className="pointer-events-none h-full w-full border-0"
+      <img
+        src={mapUrl}
+        alt={`Map of ${address}`}
         loading="lazy"
-        referrerPolicy="no-referrer-when-downgrade"
+        onError={() => setFailed(true)}
+        className="h-full w-full object-cover"
       />
-      <ExpandLink target={target} center={center} />
-      <p className="pointer-events-none absolute bottom-1 right-2 text-[9px] text-stone-500/80">
-        © OpenStreetMap
-      </p>
+      <ExpandLink href={externalMapUrl(target)} />
     </div>
   )
 }
 
-function ExpandLink({
-  target,
-  center,
-}: {
-  target: MapTarget
-  center: MapCenter | null
-}) {
+function ExpandLink({ href }: { href: string }) {
   return (
     <a
-      href={externalMapUrl(target, center)}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Open map in new tab"

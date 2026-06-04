@@ -4,21 +4,9 @@ import { motion } from 'framer-motion'
 import { useAuth } from '../context/AuthContext'
 import { markOnboardingComplete, clearJustRegistered } from '../services/userApi'
 import logoIcon from '../assets/logo-icon.png'
+import { ONBOARDING_INTERESTS } from '../lib/interests'
 
 type Step = 'info' | 'interests'
-
-// Categories match the Figma — PNGs go in public/interests/
-const INTERESTS = [
-  { id: 'culture',    label: 'Culture',     img: '/interests/culture.png' },
-  { id: 'food',       label: 'Food & Drink', img: '/interests/food.png' },
-  { id: 'wellness',   label: 'Wellness',    img: '/interests/wellness.png' },
-  { id: 'sports',     label: 'Sports',      img: '/interests/sports.png' },
-  { id: 'nightlife',  label: 'Nightlife',   img: '/interests/nightlife.png' },
-  { id: 'networking', label: 'Networking',  img: '/interests/networking.png' },
-  { id: 'music',      label: 'Music',       img: '/interests/music.png' },
-  { id: 'dates',      label: 'Dates',       img: '/interests/dates.png' },
-  { id: 'crafts',     label: 'Crafts',      img: '/interests/crafts.png' },
-]
 
 const MONTHS = [
   'January','February','March','April','May','June',
@@ -68,10 +56,10 @@ export default function Onboarding() {
 
   const step1Complete = username.trim() && month && day && year && gender.trim()
 
-  const toggleInterest = (id: string) => {
+  const toggleInterest = (label: string) => {
     setSelected(prev => {
       const next = new Set(prev)
-      if (next.has(id)) next.delete(id); else next.add(id)
+      if (next.has(label)) next.delete(label); else next.add(label)
       return next
     })
   }
@@ -102,13 +90,20 @@ export default function Onboarding() {
   return (
     <div style={{
       minHeight: '100vh',
-      background: 'linear-gradient(167.63deg, #ffffff 9%, #fff4eb 88%)',
+      background: 'linear-gradient(160deg, #fffdf9 0%, #fff4eb 60%, #ffd79b 100%)',
       display: 'flex',
+      flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
       padding: '32px 16px',
       fontFamily: 'Inter, -apple-system, sans-serif',
     }}>
+
+      {/* Step indicator */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '32px' }}>
+        <div style={{ width: '32px', height: '4px', borderRadius: '999px', background: step === 'info' ? '#000' : '#f6c89a' }} />
+        <div style={{ width: '32px', height: '4px', borderRadius: '999px', background: step === 'interests' ? '#000' : '#f6c89a' }} />
+      </div>
 
       {step === 'info' ? (
         <motion.div
@@ -118,17 +113,18 @@ export default function Onboarding() {
           style={{ display: 'flex', flexDirection: 'column', gap: '32px', alignItems: 'center', width: '100%', maxWidth: '490px' }}
         >
           {/* Logo + heading */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '14px' }}>
-            <img src={logoIcon} alt="TappedIn" style={{ width: '72px', height: '72px', objectFit: 'contain' }} />
-            <h1 style={{ fontSize: '40px', fontWeight: 700, color: '#000', textAlign: 'center', margin: 0, lineHeight: 1.1, fontFamily: 'Geist, Inter, sans-serif' }}>
-              Let's Get Started
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+            <img src={logoIcon} alt="TappedIn" style={{ width: '64px', height: '64px', objectFit: 'contain' }} />
+            <h1 style={{ fontSize: '36px', fontWeight: 700, color: '#000', textAlign: 'center', margin: 0, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
+              Let's get started
             </h1>
+            <p style={{ fontSize: '15px', color: '#78716c', margin: 0, textAlign: 'center' }}>Create your TappedIn profile</p>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '434px', maxWidth: '100%' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', width: '434px', maxWidth: '100%', background: 'rgba(255,255,255,0.7)', borderRadius: '20px', padding: '28px', backdropFilter: 'blur(12px)', border: '1px solid rgba(246,200,154,0.4)', boxShadow: '0 4px 32px rgba(246,173,35,0.08)' }}>
             {/* Username */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <label style={{ fontSize: '20px', fontWeight: 400, color: '#303030' }}>Username</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <label style={{ fontSize: '11px', fontWeight: 700, color: '#9b8577', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Username</label>
               <input
                 type="text"
                 value={username}
@@ -141,8 +137,8 @@ export default function Onboarding() {
             </div>
 
             {/* Date of Birth */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <label style={{ fontSize: '20px', fontWeight: 400, color: '#303030' }}>Date of Birth</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <label style={{ fontSize: '11px', fontWeight: 700, color: '#9b8577', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Date of Birth</label>
               <div style={{ display: 'flex', gap: '10px' }}>
                 {[
                   { value: month, onChange: (v: string) => setMonth(v), placeholder: 'Month', options: MONTHS },
@@ -165,8 +161,8 @@ export default function Onboarding() {
             </div>
 
             {/* Gender */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <label style={{ fontSize: '20px', fontWeight: 400, color: '#303030' }}>Gender</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <label style={{ fontSize: '11px', fontWeight: 700, color: '#9b8577', letterSpacing: '0.08em', textTransform: 'uppercase' }}>Gender</label>
               <div style={{ display: 'flex', gap: '10px' }}>
                 {(['Male', 'Female', 'Other'] as const).map(option => (
                   <motion.button
@@ -198,24 +194,26 @@ export default function Onboarding() {
           <motion.button
             onClick={() => { if (step1Complete) setStep('interests') }}
             disabled={!step1Complete}
-            whileHover={step1Complete ? { scale: 1.03, boxShadow: '0 8px 24px rgba(0,0,0,0.2)' } : {}}
+            whileHover={step1Complete ? { scale: 1.02, boxShadow: '0 12px 32px rgba(0,0,0,0.25)' } : {}}
             whileTap={step1Complete ? { scale: 0.97 } : {}}
             style={{
               width: '434px',
               maxWidth: '100%',
-              height: '58px',
-              borderRadius: '30px',
-              background: step1Complete ? '#000' : '#ccc',
+              height: '54px',
+              borderRadius: '14px',
+              background: step1Complete ? '#000' : '#d4d4d4',
               border: 'none',
               cursor: step1Complete ? 'pointer' : 'not-allowed',
-              fontSize: '24px',
-              fontWeight: 400,
+              fontSize: '16px',
+              fontWeight: 600,
+              letterSpacing: '0.02em',
               color: '#fff',
               fontFamily: 'Inter, -apple-system, sans-serif',
-              boxShadow: '0 4px 9px rgba(0,0,0,0.25)',
+              boxShadow: step1Complete ? '0 4px 16px rgba(0,0,0,0.22)' : 'none',
+              transition: 'background 0.2s',
             }}
           >
-            Continue
+            Continue →
           </motion.button>
         </motion.div>
 
@@ -226,21 +224,26 @@ export default function Onboarding() {
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
           style={{ display: 'flex', flexDirection: 'column', gap: '32px', alignItems: 'center', width: '100%', maxWidth: '510px' }}
         >
-          <h1 style={{ fontSize: '40px', fontWeight: 700, color: '#000', textAlign: 'center', margin: 0, lineHeight: 1.1, fontFamily: 'Geist, Inter, sans-serif' }}>
-            Select your Interests
-          </h1>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+            <h1 style={{ fontSize: '36px', fontWeight: 700, color: '#000', textAlign: 'center', margin: 0, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
+              What are you into?
+            </h1>
+            <p style={{ fontSize: '15px', color: '#78716c', margin: 0, textAlign: 'center' }}>
+              Pick at least one interest to personalize your feed
+            </p>
+          </div>
 
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(3, 151px)',
             gap: '10px',
           }}>
-            {INTERESTS.map((interest, i) => {
-              const isSelected = selected.has(interest.id)
+            {ONBOARDING_INTERESTS.map((interest, i) => {
+              const isSelected = selected.has(interest.label)
               return (
                 <motion.button
-                  key={interest.id}
-                  onClick={() => toggleInterest(interest.id)}
+                  key={interest.label}
+                  onClick={() => toggleInterest(interest.label)}
                   initial={{ opacity: 0, scale: 0.9 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: 0.3, delay: i * 0.04 }}
@@ -249,9 +252,9 @@ export default function Onboarding() {
                   style={{
                     width: '151px',
                     height: '151px',
-                    borderRadius: '16px',
-                    background: '#f8f4f0',
-                    border: 'none',
+                    borderRadius: '20px',
+                    background: isSelected ? '#fff0e6' : '#f8f4f0',
+                    border: isSelected ? '2.5px solid #f6ad23' : '2.5px solid transparent',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
@@ -262,22 +265,32 @@ export default function Onboarding() {
                     position: 'relative',
                     overflow: 'hidden',
                     boxShadow: isSelected
-                      ? 'inset 0px 0px 20px 0px #ff5656'
-                      : 'none',
-                    transition: 'box-shadow 0.2s ease',
+                      ? '0 4px 20px rgba(246,173,35,0.25)'
+                      : '0 1px 4px rgba(0,0,0,0.04)',
+                    transition: 'all 0.18s ease',
                   }}
                 >
+                  {isSelected && (
+                    <div style={{
+                      position: 'absolute', top: '8px', right: '8px',
+                      width: '20px', height: '20px', borderRadius: '50%',
+                      background: '#f6ad23', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    }}>
+                      <svg width="11" height="9" viewBox="0 0 11 9" fill="none">
+                        <path d="M1 4L4 7L10 1" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                    </div>
+                  )}
                   <img
                     src={interest.img}
                     alt={interest.label}
-                    style={{ width: '74px', height: '74px', objectFit: 'contain' }}
+                    style={{ width: '60px', height: '60px', objectFit: 'contain' }}
                     onError={e => { (e.currentTarget as HTMLImageElement).style.display = 'none' }}
                   />
                   <span style={{
-                    fontFamily: 'Geist, Inter, sans-serif',
-                    fontSize: '20px',
-                    fontWeight: 500,
-                    color: '#000',
+                    fontSize: '14px',
+                    fontWeight: 600,
+                    color: isSelected ? '#92400e' : '#1c1917',
                     textAlign: 'center',
                     lineHeight: 1.2,
                   }}>
@@ -297,24 +310,26 @@ export default function Onboarding() {
           <motion.button
             onClick={() => void handleFinish()}
             disabled={selected.size === 0 || isSaving}
-            whileHover={selected.size > 0 ? { scale: 1.03, boxShadow: '0 8px 24px rgba(0,0,0,0.22)' } : {}}
+            whileHover={selected.size > 0 ? { scale: 1.02, boxShadow: '0 12px 32px rgba(0,0,0,0.25)' } : {}}
             whileTap={selected.size > 0 ? { scale: 0.97 } : {}}
             style={{
               width: '473px',
               maxWidth: '100%',
-              height: '58px',
-              borderRadius: '30px',
-              background: selected.size > 0 ? '#000' : '#ccc',
+              height: '54px',
+              borderRadius: '14px',
+              background: selected.size > 0 ? '#000' : '#d4d4d4',
               border: 'none',
               cursor: selected.size > 0 ? 'pointer' : 'not-allowed',
-              fontSize: '24px',
-              fontWeight: 400,
+              fontSize: '16px',
+              fontWeight: 600,
+              letterSpacing: '0.02em',
               color: '#fff',
               fontFamily: 'Inter, -apple-system, sans-serif',
-              boxShadow: '0 4px 9px rgba(0,0,0,0.25)',
+              boxShadow: selected.size > 0 ? '0 4px 16px rgba(0,0,0,0.22)' : 'none',
+              transition: 'background 0.2s',
             }}
           >
-            {isSaving ? 'Saving…' : 'Continue'}
+            {isSaving ? 'Setting up your profile…' : `Get Started${selected.size > 0 ? ` · ${selected.size} selected` : ''}`}
           </motion.button>
         </motion.div>
       )}

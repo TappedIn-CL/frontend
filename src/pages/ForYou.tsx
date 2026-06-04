@@ -7,7 +7,7 @@ import EventOverlay from '../components/EventOverlay'
 import FloatingOrbs from '../components/FloatingOrbs'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { applyRailImages } from '../lib/categoryEventImages'
-import { fetchAllEvents, fetchForYouEvents, type DbEvent } from '../services/eventsApi'
+import { fetchAllEvents, fetchForYouEvents, fetchPopularEvents, type DbEvent } from '../services/eventsApi'
 import { fetchFriendsGoingMap } from '../services/friendsApi'
 import { useFavorites } from '../context/FavoritesContext'
 import { useAuth } from '../context/AuthContext'
@@ -29,7 +29,7 @@ function ScrollButton({
       type="button"
       onClick={onClick}
       aria-label={direction === 'left' ? 'Scroll events left' : 'Scroll events right'}
-      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-200 text-stone-700 transition hover:bg-stone-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-500"
+      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/7 bg-white text-stone-600 shadow-sm transition hover:bg-stone-50 hover:shadow-md active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400"
     >
       <Icon className="h-5 w-5" strokeWidth={2.5} />
     </button>
@@ -80,12 +80,12 @@ function Section({
     >
       {/* Section header */}
       <div className="mb-7.5 flex items-center justify-between">
-        <h2
-          className="font-bold text-[30px] leading-none text-black"
-          style={{ fontFamily: 'Geist, Inter, sans-serif' }}
-        >
-          {title}
-        </h2>
+        <div className="flex items-center gap-3">
+          <span className="h-2 w-2 rounded-full bg-[#f6ad23]" />
+          <h2 className="font-bold text-[26px] leading-none tracking-tight text-black">
+            {title}
+          </h2>
+        </div>
         <div className="flex items-center gap-2">
           <ScrollButton direction="left" onClick={() => scrollRow('left')} />
           <ScrollButton direction="right" onClick={() => scrollRow('right')} />
@@ -118,7 +118,6 @@ function Section({
                   <EventCard
                     imageUrl={card.imageUrl}
                     name={card.name}
-                    recommendationScore={card.recommendationScore}
                     time={card.time}
                     date={card.date}
                     address={card.address}
@@ -139,6 +138,7 @@ function Section({
 
 function ForYou() {
   const [recommendedEvents, setRecommendedEvents] = useState<Card[]>([])
+  const [popularEvents, setPopularEvents] = useState<Card[]>([])
   const [allEvents, setAllEvents] = useState<Card[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -156,10 +156,16 @@ function ForYou() {
   }, [authLoading, user, navigate, promptSignIn])
 
   useEffect(() => {
-    Promise.all([fetchForYouEvents(), fetchAllEvents(), fetchFriendsGoingMap().catch(() => new Map())])
-      .then(([recommended, all, friendsMap]) => {
+    Promise.all([
+      fetchForYouEvents(),
+      fetchPopularEvents(),
+      fetchAllEvents(),
+      fetchFriendsGoingMap().catch(() => new Map()),
+    ])
+      .then(([recommended, popular, all, friendsMap]) => {
         const enrich = (e: DbEvent): DbEvent => ({ ...e, friendsGoing: friendsMap.get(String(e.id)) ?? [] })
         setRecommendedEvents(recommended.map(enrich))
+        setPopularEvents(popular.map(enrich))
         setAllEvents(all.map(enrich))
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load events'))
@@ -187,10 +193,14 @@ function ForYou() {
       },
       {
         title: 'Popular Events In Los Angeles',
-        cards: applyRailImages(chunk(Math.floor((allEvents.length * 2) / 3))),
+        cards: applyRailImages(
+          popularEvents.length > 0
+            ? popularEvents.slice(0, MAX_EVENTS_PER_ROW)
+            : chunk(Math.floor((allEvents.length * 2) / 3)),
+        ),
       },
     ]
-  }, [allEvents, recommendedEvents])
+  }, [allEvents, recommendedEvents, popularEvents])
 
   if (loading) {
     return (

@@ -40,7 +40,6 @@ function adaptEvent(e: BackendEvent, idx: number): AgentEventResult {
     id: e.id,
     imageUrl: e.image_url ?? undefined,
     name: e.title,
-    recommendationScore: e.score,
     time: formatTime(e.start_time),
     date: formatDate(e.start_time),
     address: e.address ?? '',
@@ -61,6 +60,18 @@ const USE_AGENT_API = true
 
 const API_BASE = 'http://localhost:8000'
 
+// Structured filter selections from FilterModal. Omitted fields mean "no
+// constraint" — the caller only sets a price bound when the user narrowed that
+// side of the slider, so an untouched slider sends nothing.
+export type UIFilters = {
+  category?: string
+  price_min?: number
+  price_max?: number
+  show_free_only?: boolean
+  date_from?: string // "YYYY-MM-DD"
+  date_to?: string   // "YYYY-MM-DD", inclusive of the whole day
+}
+
 export type AgentQueryRequest = {
   query: string
   chips: string[]
@@ -69,6 +80,7 @@ export type AgentQueryRequest = {
   // When true, backend swaps the Pinecone filter for a "currently in
   // progress" window and hydrate enforces start <= now <= effective_end_time.
   happeningNow?: boolean
+  ui_filters?: UIFilters
 }
 
 // Freeform phase label streamed from the agent (e.g. "Searching events...")
@@ -79,7 +91,6 @@ export type AgentEventResult = {
   id: string
   imageUrl?: string
   name: string
-  recommendationScore: number
   time: string
   date: string
   address: string
@@ -127,6 +138,7 @@ async function streamAgentQuery(
         user_lat: request.user_lat,
         user_lng: request.user_lng,
         happening_now: request.happeningNow ?? false,
+        ui_filters: request.ui_filters,
       }),
     })
   } catch (err) {

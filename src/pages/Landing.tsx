@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from "framer-motion";
 import FloatingOrbs from "../components/FloatingOrbs";
-import { Heart, SlidersHorizontal, Star } from "lucide-react";
+import { Heart, SlidersHorizontal } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { APIProvider, AdvancedMarker, Map } from "@vis.gl/react-google-maps";
 import EventOverlay from "../components/EventOverlay";
-import FilterModal from "../components/FilterModal";
+import FilterModal, { MAX_PRICE } from "../components/FilterModal";
 import LoadingSpinner from "../components/LoadingSpinner";
 import type { FilterState } from "../components/FilterModal";
 import { useFavorites } from "../context/FavoritesContext";
 import { useAuth } from "../context/AuthContext";
 import { useAuthPrompt } from "../context/AuthPromptContext";
-import { runAgentSearch } from "../features/search/agentSearch";
+import { runAgentSearch, type UIFilters } from "../features/search/agentSearch";
 import { useLocation as useGeoLocation } from "../context/LocationContext";
 import { applyRailImages } from "../lib/categoryEventImages";
 import { mockEvents } from "../data/mockEvents";
@@ -33,7 +33,6 @@ type SearchEvent = {
   imageUrl?: string;
   imageVariant?: number;
   name: string;
-  recommendationScore: number;
   time: string;
   date: string;
   address: string;
@@ -70,7 +69,6 @@ const searchEvents: SearchEvent[] = [
     imageUrl:
       "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=800&q=80",
     name: "Sunset Mixer",
-    recommendationScore: 8.4,
     time: "6:00-9:00 PM",
     date: "04/22/2026",
     address: "330 De Neve Dr, Los Angeles, CA 90024",
@@ -90,7 +88,6 @@ const searchEvents: SearchEvent[] = [
     imageUrl:
       "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?w=800&q=80",
     name: "Rooftop DJ Night",
-    recommendationScore: 9.1,
     time: "9:00-11:30 PM",
     date: "04/24/2026",
     address: "500 S Grand Ave, Los Angeles, CA 90071",
@@ -110,7 +107,6 @@ const searchEvents: SearchEvent[] = [
     imageUrl:
       "https://images.unsplash.com/photo-1517457373958-b7bdd4587205?w=800&q=80",
     name: "Sound Bath Social",
-    recommendationScore: 8.8,
     time: "7:00-8:30 PM",
     date: "04/26/2026",
     address: "8512 Melrose Ave, West Hollywood, CA 90069",
@@ -129,7 +125,6 @@ const searchEvents: SearchEvent[] = [
     id: "4",
     imageUrl: mockEvents[1]?.images?.[0],
     name: "DTLA Coffee Crawl",
-    recommendationScore: 8.7,
     time: "10:00 AM-12:30 PM",
     date: "04/25/2026",
     address: "Arts District, Los Angeles, CA 90013",
@@ -148,7 +143,6 @@ const searchEvents: SearchEvent[] = [
     id: "5",
     imageUrl: mockEvents[2]?.images?.[0],
     name: "Venice Boardwalk Run Club",
-    recommendationScore: 8.2,
     time: "8:00-9:30 AM",
     date: "04/27/2026",
     address: "1800 Ocean Front Walk, Venice, CA 90291",
@@ -167,7 +161,6 @@ const searchEvents: SearchEvent[] = [
     id: "6",
     imageUrl: mockEvents[0]?.images?.[0],
     name: "Silver Lake Sunset Picnic",
-    recommendationScore: 8.9,
     time: "6:30-8:30 PM",
     date: "04/23/2026",
     address: "2450 Glendale Blvd, Los Angeles, CA 90039",
@@ -305,19 +298,13 @@ function ResultCard({
           </motion.button>
         </div>
         <div className="flex flex-col gap-2.5 p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="font-semibold tracking-tight text-black leading-snug">
-                {event.name}
-              </p>
-              <p className="mt-0.5 text-[13px] text-stone-500">
-                {event.category} · {event.locationName}
-              </p>
-            </div>
-            <div className="flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 shrink-0">
-              <Star className="h-3 w-3 fill-current" strokeWidth={0} />
-              {event.recommendationScore.toFixed(1)}
-            </div>
+          <div>
+            <p className="font-semibold tracking-tight text-black leading-snug">
+              {event.name}
+            </p>
+            <p className="mt-0.5 text-[13px] text-stone-500">
+              {event.category} · {event.locationName}
+            </p>
           </div>
           <p className="text-[13px] leading-5 text-stone-600 line-clamp-2">
             {event.description}
@@ -353,7 +340,7 @@ function Landing() {
   const [filters, setFilters] = useState<FilterState>({
     category: "All",
     priceMin: 0,
-    priceMax: 720,
+    priceMax: MAX_PRICE,
     showFreeOnly: false,
     dateFrom: null,
     dateTo: null,
@@ -431,6 +418,74 @@ function Landing() {
       ),
     );
 
+  // Map the FilterModal state onto the backend ui_filters contract. Price
+  // bounds are only sent when the user narrowed that side of the slider, so an
+  // untouched slider adds no price constraint; free-only overrides the slider.
+  const buildUiFilters = (f: FilterState): UIFilters => {
+    const out: UIFilters = {};
+    if (f.category && f.category !== "All") out.category = f.category;
+    if (f.showFreeOnly) {
+      out.show_free_only = true;
+    } else {
+      if (f.priceMin > 0) out.price_min = f.priceMin;
+      if (f.priceMax < MAX_PRICE) out.price_max = f.priceMax;
+    }
+    if (f.dateFrom) out.date_from = f.dateFrom;
+    if (f.dateTo) out.date_to = f.dateTo;
+    return out;
+  };
+
+  // Runs the agent search for an existing chat turn and streams results into
+  // it. Shared by submitPrompt (new turn) and the filter Save handler (re-runs
+  // the latest turn in place so applying filters updates results, not appends).
+  const runSearchForTurn = async (
+    turnId: number,
+    searchQuery: string,
+    chipsForRequest: string[],
+    uiFilters: UIFilters,
+  ) => {
+    // Prompt for location on submit (first time only); resolves with real
+    // coords or the UCLA fallback on denial — never blocks the search.
+    const { lat, lng } = await requestLocation();
+    await runAgentSearch(
+      {
+        query: searchQuery,
+        chips: chipsForRequest,
+        user_lat: lat,
+        user_lng: lng,
+        ui_filters: uiFilters,
+      },
+      {
+        onPhase: (phase) =>
+          setChatTurns((prev) =>
+            prev.map((t) => (t.id === turnId ? { ...t, phase } : t)),
+          ),
+        onResults: (results) =>
+          setChatTurns((prev) =>
+            prev.map((t) =>
+              t.id === turnId
+                ? {
+                    ...t,
+                    results: applyRailImages(results),
+                    isLoading: false,
+                    phase: undefined,
+                  }
+                : t,
+            ),
+          ),
+        onError: (message) =>
+          setChatTurns((prev) =>
+            prev.map((t) =>
+              t.id === turnId
+                ? { ...t, isLoading: false, error: message, phase: undefined }
+                : t,
+            ),
+          ),
+      },
+      runMockSearch,
+    );
+  };
+
   const submitPrompt = async (
     nextPrompt: string,
     source: "search" | "chat",
@@ -465,40 +520,7 @@ function Landing() {
     setQuery("");
     const chipsForRequest = source === "search" ? selectedChips : [];
     if (source === "search") setSelectedChips([]);
-    // Prompt for location on submit (first time only); resolves with real
-    // coords or the UCLA fallback on denial — never blocks the search.
-    const { lat, lng } = await requestLocation();
-    await runAgentSearch(
-      { query: trimmed, chips: chipsForRequest, user_lat: lat, user_lng: lng },
-      {
-        onPhase: (phase) =>
-          setChatTurns((prev) =>
-            prev.map((t) => (t.id === turnId ? { ...t, phase } : t)),
-          ),
-        onResults: (results) =>
-          setChatTurns((prev) =>
-            prev.map((t) =>
-              t.id === turnId
-                ? {
-                    ...t,
-                    results: applyRailImages(results),
-                    isLoading: false,
-                    phase: undefined,
-                  }
-                : t,
-            ),
-          ),
-        onError: (message) =>
-          setChatTurns((prev) =>
-            prev.map((t) =>
-              t.id === turnId
-                ? { ...t, isLoading: false, error: message, phase: undefined }
-                : t,
-            ),
-          ),
-      },
-      runMockSearch,
-    );
+    await runSearchForTurn(turnId, trimmed, chipsForRequest, buildUiFilters(filters));
   };
 
   const handleSearchSubmit = () => submitPrompt(query, "search");
@@ -614,7 +636,23 @@ function Landing() {
       <FilterModal
         open={filterOpen}
         onClose={() => setFilterOpen(false)}
-        onSave={(f) => setFilters(f)}
+        onSave={(f) => {
+          setFilters(f);
+          // Re-run the most recent query with the new filters, updating that
+          // turn in place rather than appending a redundant one. Pass `f`
+          // explicitly so we don't read stale filter state from setFilters.
+          const latest = chatTurns.at(-1);
+          if (!latest) return;
+          setHappeningNowActive(false);
+          setChatTurns((prev) =>
+            prev.map((t) =>
+              t.id === latest.id
+                ? { ...t, isLoading: true, phase: "Applying filters…", error: undefined }
+                : t,
+            ),
+          );
+          void runSearchForTurn(latest.id, latest.query, [], buildUiFilters(f));
+        }}
         initial={filters}
       />
       {selectedEvent && (
@@ -664,7 +702,7 @@ function Landing() {
                           initial={{ opacity: 0, x: 10, scale: 0.97 }}
                           animate={{ opacity: 1, x: 0, scale: 1 }}
                           transition={{ duration: 0.25 }}
-                          className="max-w-[76%] rounded-[20px] rounded-tr-[6px] bg-stone-900 px-4 py-3 text-[14px] font-medium text-white shadow-[0_8px_20px_rgba(0,0,0,0.12)]"
+                          className="max-w-[76%] rounded-[20px] rounded-tr-[6px] bg-stone-900 px-4 py-3 text-[13.5px] font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.18)]"
                         >
                           {turn.query}
                         </motion.div>
@@ -676,7 +714,7 @@ function Landing() {
                           initial={{ opacity: 0, x: -10, scale: 0.97 }}
                           animate={{ opacity: 1, x: 0, scale: 1 }}
                           transition={{ duration: 0.3, delay: 0.08 }}
-                          className="max-w-[90%] rounded-[22px] rounded-tl-[6px] bg-[#fff8f0] px-5 py-4 text-[14px] text-stone-700 shadow-[0_8px_24px_rgba(46,36,7,0.07)]"
+                          className="max-w-[90%] rounded-[22px] rounded-tl-[6px] border border-[#f6c89a]/30 bg-[#fff8f0] px-5 py-4 text-[13.5px] text-stone-700 shadow-[0_8px_28px_rgba(46,36,7,0.08)]"
                         >
                           {turn.isLoading ? (
                             <LoadingSpinner size="sm" label="Loading events..." />
@@ -762,7 +800,7 @@ function Landing() {
                       >
                         <motion.div
                           whileHover={{ scale: 1.1 }}
-                          className="rounded-full bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(0,0,0,0.18)] cursor-pointer"
+                          className="rounded-full bg-stone-900 px-3 py-1.5 text-xs font-bold text-white shadow-[0_4px_16px_rgba(0,0,0,0.25),0_0_0_2px_rgba(255,255,255,0.9)] cursor-pointer tracking-wide"
                         >
                           {event.priceLabel}
                         </motion.div>
@@ -807,8 +845,7 @@ function Landing() {
                 initial={{ opacity: 0, y: 28 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-                className="whitespace-nowrap text-[2.5rem] font-bold tracking-tight text-black md:text-[2.75rem] leading-[1.05]"
-                style={{ fontFamily: "Geist, Inter, sans-serif" }}
+                className="text-[2.75rem] font-bold tracking-tight text-black md:text-[3.25rem] leading-[1.02]"
               >
                 Search for events based on your vibe
               </motion.h1>
@@ -822,8 +859,7 @@ function Landing() {
                   ease: [0.22, 1, 0.36, 1],
                   delay: 0.1,
                 }}
-                className="mt-10 text-[1.1rem] font-medium text-stone-400"
-                style={{ fontFamily: "Geist, Inter, sans-serif" }}
+                className="mt-6 text-[1rem] font-medium text-stone-400 max-w-sm mx-auto"
               >
                 Type your vibe to discover events tailored just for you.
               </motion.p>
@@ -889,10 +925,10 @@ function Landing() {
                             boxShadow: "0 8px 20px rgba(46,36,7,0.10)",
                           }}
                           whileTap={{ scale: 0.95 }}
-                          className={`rounded-full px-5 py-2 text-[15px] font-medium leading-none transition-colors duration-150 ${
+                          className={`rounded-full px-5 py-2.5 text-[14px] font-semibold leading-none transition-all duration-150 ${
                             isSelected
-                              ? "bg-stone-900 text-white shadow-[0_4px_12px_rgba(0,0,0,0.15)]"
-                              : "bg-white text-black shadow-[0_2px_10px_rgba(46,36,7,0.08)] hover:bg-white"
+                              ? "bg-stone-900 text-white shadow-[0_4px_16px_rgba(0,0,0,0.2)]"
+                              : "border border-black/8 bg-white text-stone-700 shadow-[0_2px_10px_rgba(46,36,7,0.06)] hover:border-black/15 hover:shadow-[0_4px_16px_rgba(46,36,7,0.1)]"
                           }`}
                         >
                           {tag}

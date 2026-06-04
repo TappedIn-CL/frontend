@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { Calendar as CalendarIcon, Camera, CheckCircle2, ChevronLeft, ChevronRight, Heart, LogOut, Pencil, Search, Settings, UserPlus, Users } from 'lucide-react'
+import { Calendar as CalendarIcon, Camera, CheckCircle2, ChevronLeft, ChevronRight, Heart, LogOut, Pencil, Search, UserPlus, Users } from 'lucide-react'
 import EventCard from '../components/EventCard'
 import EventOverlay, { type EventOverlayEvent } from '../components/EventOverlay'
 import { useAuth } from '../context/AuthContext'
@@ -13,17 +13,13 @@ import { uploadAvatar, fetchGoingTo, getGoogleCalendarAuthUrl } from '../service
 import { applyRailImages } from '../lib/categoryEventImages'
 import { fetchEventsByIds, type DbEvent } from '../services/eventsApi'
 import {
-  fetchFriends, fetchFriendRequests, sendFriendRequest,
+  fetchFriends, fetchFriendRequests, fetchSentFriendRequests, sendFriendRequest,
   acceptFriendRequest, declineFriendRequest, removeFriend, searchUsers,
   type FriendUser,
 } from '../services/friendsApi'
+import { USER_INTEREST_OPTIONS } from '../lib/interests'
 
 type MainTab = 'favorites' | 'calendar' | 'friends' | 'settings'
-
-const INTEREST_OPTIONS = [
-  'Music', 'Nightlife', 'Sports', 'Food & Drink',
-  'Art & Culture', 'Comedy', 'Wellness', 'Networking', 'Shopping & Fashion',
-]
 
 const LA_NEIGHBORHOODS = [
   'Arts District', 'Atwater Village', 'Bel Air', 'Beverly Hills', 'Boyle Heights',
@@ -131,7 +127,7 @@ function Profile() {
   }
 
   return (
-    <div className="relative min-h-screen pb-32">
+    <div className="relative min-h-screen pb-24">
 
       {/* Hero card */}
       <motion.div
@@ -154,12 +150,27 @@ function Profile() {
         />
       </motion.div>
 
+      {/* Tab row */}
+      <motion.div
+        className="mx-10 mt-6"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] as [number, number, number, number], delay: 0.1 }}
+      >
+        <div className="flex items-center gap-2 pb-4 border-b border-[#f6c89a]/60">
+          <TabPill active={tab === 'favorites'} onClick={() => setTab('favorites')} label="Favorites" />
+          <TabPill active={tab === 'calendar'} onClick={() => setTab('calendar')} label="Calendar" />
+          <TabPill active={tab === 'friends'} onClick={() => setTab('friends')} label="Friends" />
+          <TabPill active={tab === 'settings'} onClick={() => setTab('settings')} label="Settings" />
+        </div>
+      </motion.div>
+
       {/* Content */}
       <motion.div
         className="mx-10 mt-8"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number], delay: 0.1 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] as [number, number, number, number], delay: 0.18 }}
       >
         {tab === 'favorites' && (
           <FavoritesGrid
@@ -191,9 +202,6 @@ function Profile() {
       {selectedEvent && (
         <EventOverlay event={selectedEvent} onClose={() => setSelectedEvent(null)} />
       )}
-
-      {/* Bottom nav */}
-      <ProfileBottomNav active={tab} onChange={setTab} />
     </div>
   )
 }
@@ -272,8 +280,8 @@ function ProfileHero({
 
   return (
     <div
-      className="relative rounded-[30px] px-12 py-10"
-      style={{ background: colors.profileHeroBg }}
+      className="relative overflow-hidden rounded-[28px] border border-[#f6c89a]/50 px-12 py-10 shadow-[0_2px_24px_rgba(246,173,35,0.1),0_0_0_1px_rgba(255,255,255,0.6)_inset]"
+      style={{ background: `linear-gradient(145deg, #fff8f2 0%, ${colors.profileHeroBg} 55%, #ffd79b 100%)` }}
     >
       <div className="flex items-center gap-8">
 
@@ -287,7 +295,7 @@ function ProfileHero({
             <img
               src={avatarSrc}
               alt={username}
-              className="h-32 w-32 rounded-full object-cover pointer-events-none"
+              className="h-32 w-32 rounded-full object-cover pointer-events-none ring-4 ring-white/90 shadow-[0_8px_32px_rgba(0,0,0,0.15)]"
             />
             <div className="absolute inset-0 rounded-full bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
               {avatarLoading
@@ -343,7 +351,7 @@ function ProfileHero({
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <h1 className="font-bold text-[28px] leading-tight text-black font-sans">
+              <h1 className="font-bold text-[30px] leading-tight tracking-tight text-black font-sans">
                 {username}
               </h1>
               <button
@@ -368,10 +376,10 @@ function ProfileHero({
                 key={tab}
                 type="button"
                 onClick={() => onStatClick(tab)}
-                className={`flex flex-col items-center cursor-pointer rounded-xl px-4 py-2 transition ${activeTab === tab ? 'bg-black/10' : 'hover:bg-black/5'}`}
+                className={`flex flex-col items-center rounded-xl px-5 py-2.5 transition ${activeTab === tab ? 'bg-black/10 shadow-sm' : 'hover:bg-black/5'}`}
               >
-                <span className="font-bold text-[20px] leading-tight text-black font-sans">{count}</span>
-                <span className="text-[13px] text-stone-600 font-sans">{label}</span>
+                <span className="font-bold text-[22px] leading-tight tracking-tight text-black font-sans">{count}</span>
+                <span className="text-[12px] font-medium uppercase tracking-wider text-stone-500 font-sans">{label}</span>
               </button>
             ))}
           </div>
@@ -385,8 +393,7 @@ function ProfileHero({
         whileHover={{ scale: 1.04, boxShadow: '0 4px 14px rgba(0,0,0,0.1)' }}
         whileTap={{ scale: 0.96 }}
         transition={{ type: 'spring', stiffness: 340, damping: 20 }}
-        className="absolute top-5 right-5 flex items-center gap-1.5 cursor-pointer rounded-full bg-white px-3 py-1.5 text-xs font-medium text-stone-600"
-        style={{ border: `1px solid ${colors.warmBorder}` }}
+        className="absolute top-5 right-5 flex items-center gap-1.5 rounded-full border border-black/8 bg-white/90 px-3.5 py-2 text-[12px] font-semibold text-stone-600 shadow-sm backdrop-blur-sm transition hover:shadow-md hover:text-stone-900"
       >
         <LogOut className="h-3 w-3" />
         Sign out
@@ -402,63 +409,17 @@ function TabPill({ active, onClick, label }: { active: boolean; onClick: () => v
     <motion.button
       type="button"
       onClick={onClick}
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.95 }}
+      whileHover={{ scale: 1.04 }}
+      whileTap={{ scale: 0.96 }}
       transition={{ type: 'spring', stiffness: 340, damping: 20 }}
-      className="cursor-pointer rounded-[70px] px-5 py-2 text-[13px] font-semibold font-sans transition-shadow duration-150"
-      style={active
-        ? { background: '#000', color: '#fff', boxShadow: '0 4px 12px rgba(0,0,0,0.18)' }
-        : { color: '#000' }
-      }
+      className={`rounded-full px-5 py-2 text-[13px] font-semibold tracking-wide font-sans transition-all duration-150 ${
+        active
+          ? 'bg-black text-white shadow-[0_4px_14px_rgba(0,0,0,0.22)]'
+          : 'text-stone-500 hover:text-black hover:bg-black/5'
+      }`}
     >
       {label}
     </motion.button>
-  )
-}
-
-const NAV_ITEMS: { tab: MainTab; label: string; Icon: React.FC<React.SVGProps<SVGSVGElement>> }[] = [
-  { tab: 'favorites', label: 'Favorites', Icon: Heart },
-  { tab: 'calendar',  label: 'Calendar',  Icon: CalendarIcon },
-  { tab: 'friends',   label: 'Friends',   Icon: Users },
-  { tab: 'settings',  label: 'Settings',  Icon: Settings },
-]
-
-function ProfileBottomNav({ active, onChange }: { active: MainTab; onChange: (t: MainTab) => void }) {
-  return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-stone-100 shadow-[0_-4px_24px_rgba(0,0,0,0.06)]">
-      <div className="flex items-stretch justify-around px-2 pb-safe">
-        {NAV_ITEMS.map(({ tab, label, Icon }) => {
-          const isActive = active === tab
-          return (
-            <motion.button
-              key={tab}
-              type="button"
-              onClick={() => onChange(tab)}
-              whileTap={{ scale: 0.92 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 22 }}
-              className="relative flex flex-col items-center justify-center gap-1 flex-1 py-3 cursor-pointer"
-            >
-              {/* Active bar */}
-              <div
-                className="absolute top-0 h-[2px] w-8 rounded-full transition-all duration-200"
-                style={{ background: isActive ? '#000' : 'transparent' }}
-              />
-              <Icon
-                className="h-5.5 w-5.5 transition-colors duration-150"
-                strokeWidth={isActive ? 2.5 : 1.75}
-                style={{ color: isActive ? '#000' : '#a8a29e' }}
-              />
-              <span
-                className="text-[11px] font-sans transition-colors duration-150"
-                style={{ color: isActive ? '#000' : '#a8a29e', fontWeight: isActive ? 600 : 400 }}
-              >
-                {label}
-              </span>
-            </motion.button>
-          )
-        })}
-      </div>
-    </div>
   )
 }
 
@@ -512,7 +473,6 @@ function FavoritesGrid({
             <EventCard
               imageUrl={event.imageUrl}
               name={event.name}
-              recommendationScore={event.recommendationScore}
               time={event.time}
               date={event.date}
               address={event.address}
@@ -560,14 +520,15 @@ function PersonalInfoView({
     <div className="flex gap-0">
 
       {/* Left sidebar */}
-      <div className="w-44 shrink-0 pt-1 pr-6">
-        <h2 className="font-bold text-[17px] leading-snug text-black font-sans">
-          Personal Information
+      <div className="w-48 shrink-0 pt-1 pr-8">
+        <h2 className="font-bold text-[16px] tracking-tight leading-snug text-black font-sans">
+          Personal Info
         </h2>
+        <p className="mt-1 text-[12px] text-stone-400 font-sans leading-snug">Manage your account details</p>
       </div>
 
       {/* Vertical divider */}
-      <div className="w-px self-stretch" style={{ background: colors.warmBorder }} />
+      <div className="w-px self-stretch bg-[#f6c89a]/60" />
 
       {/* Field list */}
       <div className="flex-1 pl-10 flex flex-col divide-y divide-[#fff3ec]">
@@ -725,14 +686,14 @@ function InfoRow({
   return (
     <div className="py-5">
       <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1 min-w-0">
-          <span className="font-bold text-[14px] text-black font-sans leading-tight">{label}</span>
-          <span className="text-[14px] text-stone-600 font-sans">{displayValue}</span>
+        <div className="flex flex-col gap-0.5 min-w-0">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-stone-400 font-sans">{label}</span>
+          <span className="text-[15px] font-medium text-stone-800 font-sans mt-0.5">{displayValue}</span>
         </div>
         <button
           type="button"
           onClick={isEditing ? onCancel : onEdit}
-          className="shrink-0 text-[13px] text-stone-500 hover:text-black transition cursor-pointer font-sans"
+          className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition font-sans ${isEditing ? 'text-stone-500 hover:text-black' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 hover:text-black'}`}
         >
           {isEditing ? 'Cancel' : actionLabel}
         </button>
@@ -777,9 +738,9 @@ function SaveBtn({ saving, onClick }: { saving: boolean; onClick: () => void }) 
       type="button"
       onClick={onClick}
       disabled={saving}
-      className="self-start cursor-pointer bg-black text-white text-[13px] font-sans px-6 py-2 rounded-[8px] hover:opacity-80 transition disabled:opacity-50"
+      className="self-start rounded-full bg-black px-6 py-2 text-[13px] font-semibold text-white shadow-sm transition hover:bg-stone-800 hover:shadow-md disabled:opacity-50 font-sans"
     >
-      {saving ? 'Saving…' : 'Save'}
+      {saving ? 'Saving…' : 'Save changes'}
     </button>
   )
 }
@@ -916,17 +877,12 @@ function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
     ? (
       <div className="flex flex-wrap gap-2 mt-1">
         {current.map((i) => (
-          <span key={i} className="flex items-center gap-1 text-[13px] rounded-[46px] pl-4 pr-2 py-1 font-sans"
-            style={{ background: colors.interestPillBg, color: colors.interestPillText }}>
+          <span
+            key={i}
+            className="text-[13px] rounded-[46px] px-4 py-1 font-sans"
+            style={{ background: colors.interestPillBg, color: colors.interestPillText }}
+          >
             {i}
-            <button
-              type="button"
-              onClick={async () => { setSaving(true); await onSave(current.filter((x) => x !== i)); setSaving(false) }}
-              className="ml-0.5 leading-none cursor-pointer hover:opacity-60 transition text-[15px]"
-              aria-label={`Remove ${i}`}
-            >
-              ×
-            </button>
           </span>
         ))}
       </div>
@@ -934,9 +890,9 @@ function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
     : '—'
 
   return (
-    <InfoRow label="Interests" displayValue={pills} actionLabel="Edit" isEditing={isEditing} onEdit={onEdit} onCancel={onCancel}>
+    <InfoRow label="Interests" displayValue={isEditing ? null : pills} actionLabel="Edit" isEditing={isEditing} onEdit={onEdit} onCancel={onCancel}>
       <div className="flex flex-wrap gap-2">
-        {INTEREST_OPTIONS.map((interest) => {
+        {USER_INTEREST_OPTIONS.map((interest) => {
           const active = selected.has(interest)
           return (
             <button key={interest} type="button" onClick={() => toggle(interest)}
@@ -947,7 +903,11 @@ function InterestsField({ value, isEditing, onEdit, onCancel, onSave }: {
           )
         })}
       </div>
-      <SaveBtn saving={saving} onClick={async () => { setSaving(true); await onSave([...selected].filter(Boolean)); setSaving(false) }} />
+      <SaveBtn saving={saving} onClick={async () => {
+        setSaving(true)
+        await onSave([...selected].filter(Boolean))
+        setSaving(false)
+      }} />
     </InfoRow>
   )
 }
@@ -1053,22 +1013,21 @@ function CalendarTab({
     <div className="w-full">
       {/* Month nav */}
       <div className="flex items-center justify-between mb-4">
-        <span className="font-bold text-[18px] text-black font-sans">{monthLabel}</span>
+        <span className="font-bold text-[18px] tracking-tight text-black font-sans">{monthLabel}</span>
         <div className="flex items-center gap-2">
           {(viewYear !== today.getFullYear() || viewMonth !== today.getMonth()) && (
             <button
               onClick={() => { setViewYear(today.getFullYear()); setViewMonth(today.getMonth()); setSelectedDay(null) }}
-              className="cursor-pointer text-[13px] font-medium text-stone-600 hover:text-black rounded-full px-3 py-1 transition font-sans"
-              style={{ border: `1px solid ${colors.warmBorder}` }}
+              className="text-[13px] font-semibold text-stone-600 hover:text-black rounded-full border border-[#f6c89a] bg-white/70 px-3.5 py-1.5 transition hover:bg-white font-sans"
             >
               Today
             </button>
           )}
           <div className="flex gap-1">
-            <button onClick={prevMonth} className="cursor-pointer p-2 rounded-full transition" onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)} onMouseLeave={e => (e.currentTarget.style.background = '')} aria-label="Previous month">
+            <button onClick={prevMonth} className="p-2 rounded-full transition hover:bg-[#fff3ec]" aria-label="Previous month">
               <ChevronLeft className="h-4 w-4 text-stone-600" />
             </button>
-            <button onClick={nextMonth} className="cursor-pointer p-2 rounded-full transition" onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)} onMouseLeave={e => (e.currentTarget.style.background = '')} aria-label="Next month">
+            <button onClick={nextMonth} className="p-2 rounded-full transition hover:bg-[#fff3ec]" aria-label="Next month">
               <ChevronRight className="h-4 w-4 text-stone-600" />
             </button>
           </div>
@@ -1084,8 +1043,7 @@ function CalendarTab({
 
       {/* Calendar grid */}
       <div
-        className="grid grid-cols-7"
-        style={{ border: '1px solid #f0ede8', borderRadius: '16px', overflow: 'hidden' }}
+        className="grid grid-cols-7 overflow-hidden rounded-2xl border border-[#f0ede8] shadow-sm"
       >
         {days.map(({ date, isCurrentMonth }, i) => {
           const key = toDateKey(date)
@@ -1224,12 +1182,18 @@ function FriendsTab({
   const [searching, setSearching] = useState(false)
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const [sentRequestIds, setSentRequestIds] = useState<Set<string>>(() => new Set())
 
   const refresh = useCallback(async () => {
     setLoading(true)
-    const [f, r] = await Promise.all([fetchFriends(), fetchFriendRequests()])
+    const [f, r, sent] = await Promise.all([
+      fetchFriends(),
+      fetchFriendRequests(),
+      fetchSentFriendRequests(),
+    ])
     setFriends(f)
     setRequests(r)
+    setSentRequestIds(new Set(sent.map((u) => u.id)))
     setLoading(false)
   }, [])
 
@@ -1246,9 +1210,18 @@ function FriendsTab({
     return () => clearTimeout(timer)
   }, [searchQuery, currentUserId])
 
+  const markRequestSent = (userId: string) => {
+    setSentRequestIds((prev) => new Set(prev).add(userId))
+  }
+
   const handleSendRequest = async (userId: string) => {
     setActionLoading(userId)
-    try { await sendFriendRequest(userId) } catch { /* already sent */ }
+    try {
+      await sendFriendRequest(userId)
+      markRequestSent(userId)
+    } catch {
+      markRequestSent(userId)
+    }
     setActionLoading(null)
   }
 
@@ -1285,24 +1258,23 @@ function FriendsTab({
         <button
           type="button"
           onClick={() => setView('friends')}
-          className="cursor-pointer w-full text-left rounded-xl px-4 py-3 transition"
-          style={{ background: view === 'friends' ? colors.warmFillStrong : '' }}
-          onMouseEnter={e => { if (view !== 'friends') e.currentTarget.style.background = colors.warmFill }}
-          onMouseLeave={e => { if (view !== 'friends') e.currentTarget.style.background = '' }}
+          className={`w-full text-left rounded-xl px-4 py-3 transition ${view === 'friends' ? 'bg-[#ffe8d4]' : 'hover:bg-[#fff3ec]'}`}
         >
-          <p className="font-bold text-[15px] text-black font-sans">Friends</p>
-          <p className="text-[13px] text-stone-500 font-sans">{friends.length} connections</p>
+          <p className="font-bold text-[15px] tracking-tight text-black font-sans">Friends</p>
+          <p className="text-[12px] font-medium text-stone-500 font-sans">{friends.length} connections</p>
         </button>
         <button
           type="button"
           onClick={() => setView('requests')}
-          className="cursor-pointer w-full text-left rounded-xl px-4 py-3 transition"
-          style={{ background: view === 'requests' ? colors.warmFillStrong : '' }}
-          onMouseEnter={e => { if (view !== 'requests') e.currentTarget.style.background = colors.warmFill }}
-          onMouseLeave={e => { if (view !== 'requests') e.currentTarget.style.background = '' }}
+          className={`w-full text-left rounded-xl px-4 py-3 transition ${view === 'requests' ? 'bg-[#ffe8d4]' : 'hover:bg-[#fff3ec]'}`}
         >
-          <p className="font-bold text-[15px] text-black font-sans">Friend Requests</p>
-          <p className="text-[13px] text-stone-500 font-sans">{requests.length} pending</p>
+          <div className="flex items-center justify-between">
+            <p className="font-bold text-[15px] tracking-tight text-black font-sans">Requests</p>
+            {requests.length > 0 && (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-black px-1.5 text-[10px] font-bold text-white">{requests.length}</span>
+            )}
+          </div>
+          <p className="text-[12px] font-medium text-stone-500 font-sans">{requests.length} pending</p>
         </button>
       </div>
 
@@ -1321,8 +1293,7 @@ function FriendsTab({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search users by username…"
-                className="w-full max-w-lg rounded-full pl-10 pr-4 py-3 text-[14px] text-stone-700 font-sans outline-none"
-                style={{ background: colors.warmFillStrong, color: colors.interestPillText, ['--placeholder-color' as string]: colors.interestPillText }}
+                className="w-full max-w-lg rounded-full border border-[#f6c89a]/70 bg-[#fff8f4] pl-10 pr-4 py-3 text-[14px] text-stone-800 font-sans outline-none transition focus:border-[#f6ad23] focus:bg-white focus:shadow-[0_0_0_3px_rgba(246,173,35,0.18)] placeholder:text-stone-400"
               />
             </div>
 
@@ -1334,20 +1305,23 @@ function FriendsTab({
                 )}
                 {searchResults.map((u) => {
                   const alreadyFriend = friends.some(f => f.id === u.id)
+                  const requestSent = sentRequestIds.has(u.id)
                   return (
-                    <div key={u.id} className="flex items-center justify-between">
-                      <div className="flex items-center gap-5">
-                        <img src={avatarFor(u)} alt={u.username ?? ''} className="w-12 h-12 rounded-full object-cover" />
-                        <span className="text-[16px] text-black font-sans">{u.username ?? 'Unknown'}</span>
+                    <div key={u.id} className="flex items-center justify-between rounded-xl p-2 hover:bg-[#fff3ec] transition">
+                      <div className="flex items-center gap-3">
+                        <img src={avatarFor(u)} alt={u.username ?? ''} className="w-11 h-11 rounded-full object-cover ring-2 ring-white shadow-sm" />
+                        <span className="text-[15px] font-semibold text-black font-sans">{u.username ?? 'Unknown'}</span>
                       </div>
                       {alreadyFriend ? (
-                        <span className="text-[14px] text-stone-400 font-sans">Already friends</span>
+                        <span className="rounded-full border border-stone-200 px-3 py-1.5 text-[12px] font-semibold text-stone-400 font-sans">Friends</span>
+                      ) : requestSent ? (
+                        <span className="rounded-full border border-stone-200 px-3 py-1.5 text-[12px] font-semibold text-stone-400 font-sans">Sent</span>
                       ) : (
                         <button
                           type="button"
                           onClick={() => void handleSendRequest(u.id)}
                           disabled={actionLoading === u.id}
-                          className="cursor-pointer flex items-center gap-1.5 bg-black text-white text-[14px] font-sans px-4 py-2 rounded-full hover:opacity-80 transition disabled:opacity-50"
+                          className="flex items-center gap-1.5 rounded-full bg-black px-4 py-2 text-[13px] font-semibold text-white shadow-sm transition hover:bg-stone-800 disabled:opacity-50 font-sans"
                         >
                           <UserPlus className="h-3.5 w-3.5" />
                           {actionLoading === u.id ? 'Sending…' : 'Add'}
@@ -1368,22 +1342,25 @@ function FriendsTab({
                   </div>
                 )}
                 {friends.map((f) => (
-                  <div key={f.id} className="flex items-center justify-between">
+                  <div key={f.id} className="flex items-center justify-between rounded-xl p-2 hover:bg-[#fff3ec] transition">
                     <button
                       type="button"
                       onClick={() => onNavigateToCalendar(f.id)}
-                      className="cursor-pointer flex items-center gap-5 hover:opacity-80 transition"
+                      className="flex items-center gap-3"
                     >
-                      <img src={avatarFor(f)} alt={f.username ?? ''} className="w-12 h-12 rounded-full object-cover" />
-                      <span className="text-[16px] text-black font-sans">{f.username ?? 'Unknown'}</span>
+                      <img src={avatarFor(f)} alt={f.username ?? ''} className="w-11 h-11 rounded-full object-cover ring-2 ring-white shadow-sm" />
+                      <div className="flex flex-col items-start">
+                        <span className="text-[15px] font-semibold text-black font-sans">{f.username ?? 'Unknown'}</span>
+                        <span className="text-[12px] text-stone-400 font-sans">View calendar →</span>
+                      </div>
                     </button>
-                    <div className="flex items-center gap-3">
-                      <span className="bg-black text-white text-[14px] font-sans px-4 py-2 rounded-full">Friend</span>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-stone-100 px-3 py-1.5 text-[12px] font-semibold text-stone-600 font-sans">Friend</span>
                       <button
                         type="button"
                         onClick={() => void handleRemove(f.id)}
                         disabled={actionLoading === f.id}
-                        className="cursor-pointer text-[13px] text-stone-400 hover:text-red-500 transition disabled:opacity-50 font-sans"
+                        className="rounded-full px-3 py-1.5 text-[12px] font-semibold text-stone-400 transition hover:bg-red-50 hover:text-red-500 disabled:opacity-50 font-sans"
                       >
                         {actionLoading === f.id ? '…' : 'Remove'}
                       </button>
@@ -1405,19 +1382,17 @@ function FriendsTab({
               </div>
             )}
             {requests.map((r) => (
-              <div key={r.id} className="flex items-center justify-between">
-                <div className="flex items-center gap-5">
-                  <img src={avatarFor(r)} alt={r.username ?? ''} className="w-12 h-12 rounded-full object-cover" />
-                  <span className="text-[16px] text-black font-sans">{r.username ?? 'Unknown'}</span>
+              <div key={r.id} className="flex items-center justify-between rounded-xl p-2 hover:bg-[#fff3ec] transition">
+                <div className="flex items-center gap-3">
+                  <img src={avatarFor(r)} alt={r.username ?? ''} className="w-11 h-11 rounded-full object-cover ring-2 ring-white shadow-sm" />
+                  <span className="text-[15px] font-semibold text-black font-sans">{r.username ?? 'Unknown'}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void handleDecline(r.id)}
                     disabled={actionLoading === r.id}
-                    className="cursor-pointer text-[14px] text-stone-600 font-sans px-4 py-2 rounded-full transition disabled:opacity-50"
-                    onMouseEnter={e => (e.currentTarget.style.background = colors.warmFill)}
-                    onMouseLeave={e => (e.currentTarget.style.background = '')}
+                    className="rounded-full border border-stone-200 px-4 py-2 text-[13px] font-semibold text-stone-500 transition hover:bg-stone-50 disabled:opacity-50 font-sans"
                   >
                     Ignore
                   </button>
@@ -1425,7 +1400,7 @@ function FriendsTab({
                     type="button"
                     onClick={() => void handleAccept(r.id)}
                     disabled={actionLoading === r.id}
-                    className="cursor-pointer bg-black text-white text-[14px] font-sans px-4 py-2.5 rounded-full hover:opacity-80 transition disabled:opacity-50"
+                    className="rounded-full bg-black px-4 py-2 text-[13px] font-semibold text-white shadow-sm transition hover:bg-stone-800 disabled:opacity-50 font-sans"
                   >
                     {actionLoading === r.id ? '…' : 'Accept'}
                   </button>

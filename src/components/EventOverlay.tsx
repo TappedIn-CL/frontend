@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bookmark, Calendar, CalendarCheck, CalendarPlus, ChevronLeft, Mail, MapPin, Share2, X } from 'lucide-react'
-import { Star } from 'lucide-react'
+import { Calendar, CalendarCheck, CalendarPlus, ChevronLeft, Heart, Mail, MapPin, Share2, X } from 'lucide-react'
 import api from '../api'
-import { formatDate, formatTime } from '../services/eventsApi'
+import EventLocationMap from './EventLocationMap'
+import { hasMappableAddress, hasValidCoords } from '../lib/staticMapUrl'
+import { formatDate, formatPrice, formatTime } from '../services/eventsApi'
 import { useGoingTo } from '../context/GoingToContext'
+import { useFavorites } from '../context/FavoritesContext'
 import { getGoogleCalendarAuthUrl } from '../services/userApi'
 
 type FriendUser = { id: string; username: string | null; avatar_url: string | null }
@@ -15,16 +17,30 @@ export type EventOverlayEvent = {
   time: string
   date: string
   address: string
-  recommendationScore: number
   imageUrl?: string
   description?: string
   vibe_tags?: string[]
   special_tags?: string[]
   friendsGoing?: FriendUser[]
+  /** Real lat/lng only — omit pseudo coords from rail cards */
+  mapCoords?: { lat: number; lng: number }
+}
+
+type EventApiResponse = {
+  title?: string
+  location?: string | null
+  cost: number
+  latitude?: number | null
+  longitude?: number | null
+  description?: string | null
+  date?: string
+  special_tags?: string[]
+  vibe_tags?: string[]
 }
 
 type FullEventData = EventOverlayEvent & {
   longDescription?: string
+  cost?: number
 }
 
 type EventOverlayProps = {
@@ -45,22 +61,50 @@ function toDateKey(d: string) {
 
 export default function EventOverlay({ event, onClose }: EventOverlayProps) {
   const [fullData, setFullData] = useState<FullEventData>(event)
+  const [mapCoords, setMapCoords] = useState<{ lat: number; lng: number } | undefined>(
+    event.mapCoords,
+  )
   const navigate = useNavigate()
 
   useEffect(() => {
     setFullData(event)
+    setMapCoords(event.mapCoords)
     if (!event.id) return
     api
-      .get<FullEventData>(`/events/${event.id}`)
+      .get<EventApiResponse>(`/events/${event.id}`)
       .then(({ data }) => {
-        if (data && typeof data === 'object') {
-          const normalized = { ...data }
-          // Backend may return raw ISO strings — reformat them so they display cleanly
-          if (normalized.date && normalized.date.includes('T')) {
-            normalized.time = formatTime(normalized.date)
-            normalized.date = formatDate(normalized.date)
+        if (!data || typeof data !== 'object') return
+
+        setFullData((prev) => {
+          const apiLocation = data.location?.trim()
+          const nextAddress =
+            apiLocation && hasMappableAddress(apiLocation)
+              ? apiLocation
+              : hasMappableAddress(prev.address)
+                ? prev.address
+                : apiLocation || prev.address
+
+          const next: FullEventData = {
+            ...prev,
+            name: data.title ?? prev.name,
+            address: nextAddress,
+            description: data.description ?? prev.description,
+            cost: data.cost,
           }
-          setFullData((prev) => ({ ...prev, ...normalized }))
+
+          if (data.date?.includes('T')) {
+            next.time = formatTime(data.date)
+            next.date = formatDate(data.date)
+          }
+
+          if (data.vibe_tags) next.vibe_tags = data.vibe_tags
+          if (data.special_tags) next.special_tags = data.special_tags
+
+          return next
+        })
+
+        if (hasValidCoords(data.latitude, data.longitude)) {
+          setMapCoords({ lat: data.latitude!, lng: data.longitude! })
         }
       })
       .catch(() => {
@@ -72,8 +116,10 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
   const description = fullData.longDescription ?? fullData.description
 
   const { isGoing, toggle, syncErrors } = useGoingTo()
+  const { isFavorite, toggle: toggleFavorite } = useFavorites()
   const eventId = fullData.id != null ? String(fullData.id) : undefined
   const going = eventId ? isGoing(eventId) : false
+  const liked = eventId ? isFavorite(eventId) : false
   const syncError = eventId ? syncErrors[eventId] : undefined
   const syncErrorMessage =
     syncError === 'needs_reconnect'
@@ -107,13 +153,13 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-y-auto rounded-[40px] bg-white shadow-[0_32px_80px_rgba(0,0,0,0.2)]">
+      <div className="relative flex max-h-[90vh] w-full max-w-5xl flex-col overflow-y-auto rounded-[28px] bg-[#fefcf9] shadow-[0_48px_120px_rgba(0,0,0,0.28),0_0_0_1px_rgba(0,0,0,0.05)]">
         {/* Back button */}
         <button
           type="button"
           onClick={onClose}
           aria-label="Back to previous view"
-          className="absolute left-6 top-6 z-10 inline-flex h-10 items-center gap-1.5 rounded-full bg-stone-100 px-4 text-sm font-medium text-stone-700 transition hover:bg-stone-200"
+          className="absolute left-6 top-6 z-10 inline-flex h-9 items-center gap-1 rounded-full border border-black/7 bg-white/80 px-3.5 text-[13px] font-semibold text-stone-700 shadow-sm backdrop-blur-md transition hover:bg-white hover:shadow-md"
         >
           <ChevronLeft className="h-4 w-4" />
           Back
@@ -124,7 +170,7 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
           type="button"
           onClick={onClose}
           aria-label="Close overlay"
-          className="absolute right-6 top-6 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-600 transition hover:bg-stone-200"
+          className="absolute right-6 top-6 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-black/7 bg-white/80 text-stone-500 shadow-sm backdrop-blur-md transition hover:bg-white hover:text-stone-800 hover:shadow-md"
         >
           <X className="h-5 w-5" />
         </button>
@@ -134,7 +180,7 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
           <div className="flex min-w-0 flex-1 flex-col gap-5">
             {/* Title row */}
             <div className="flex items-start justify-between gap-4">
-              <h2 className="font-[Geist,Inter,sans-serif] text-[2rem] font-bold leading-tight text-black md:text-[2.5rem]">
+              <h2 className="text-[1.85rem] font-bold leading-tight tracking-tight text-black md:text-[2.25rem]">
                 {fullData.name}
               </h2>
               <div className="mt-1 flex shrink-0 items-center gap-2">
@@ -144,16 +190,30 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                     onClick={() => toggle(eventId)}
                     aria-label={going ? 'Remove from calendar' : 'Add to calendar'}
                     aria-pressed={going}
-                    className="rounded-full p-1 transition hover:bg-stone-100"
+                    className={`flex h-10 w-10 items-center justify-center rounded-full border shadow-sm transition hover:shadow-md active:scale-95 ${going ? 'border-amber-300 bg-amber-50' : 'border-black/7 bg-white hover:bg-stone-50'}`}
                   >
                     {going ? (
-                      <CalendarCheck className="h-9 w-9 stroke-[#f6ad23]" strokeWidth={2.5} />
+                      <CalendarCheck className="h-5 w-5 stroke-[#f6ad23]" strokeWidth={2.5} />
                     ) : (
-                      <CalendarPlus className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2.5} />
+                      <CalendarPlus className="h-5 w-5 stroke-[#1E1E1E]" strokeWidth={2.5} />
                     )}
                   </button>
                 )}
-                <Bookmark className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2.5} />
+                {eventId && (
+                  <button
+                    type="button"
+                    onClick={() => toggleFavorite(eventId)}
+                    aria-label={liked ? 'Remove from saved' : 'Save event'}
+                    aria-pressed={liked}
+                    className={`flex h-10 w-10 items-center justify-center rounded-full border shadow-sm transition hover:shadow-md active:scale-95 ${liked ? 'border-red-200 bg-red-50' : 'border-black/7 bg-white hover:bg-stone-50'}`}
+                  >
+                    <Heart
+                      className={`h-5 w-5 ${liked ? 'text-[#ff5656]' : 'stroke-[#1E1E1E]'}`}
+                      strokeWidth={2.5}
+                      fill={liked ? 'currentColor' : 'none'}
+                    />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -195,14 +255,6 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                 )}
               </p>
             )}
-
-            {/* Rating */}
-            <div className="flex items-center gap-1.5">
-              <Star className="h-5 w-5 fill-current text-black" strokeWidth={0} />
-              <span className="text-base font-semibold text-black">
-                {Math.round(fullData.recommendationScore * 10)}%
-              </span>
-            </div>
 
             {/* Friends going */}
             {(fullData.friendsGoing?.length ?? 0) > 0 && (() => {
@@ -246,7 +298,7 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                 {fullData.vibe_tags?.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700 capitalize"
+                    className="rounded-full border border-violet-200 bg-violet-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-violet-600"
                   >
                     {tag}
                   </span>
@@ -254,7 +306,7 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                 {fullData.special_tags?.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700"
+                    className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-amber-700"
                   >
                     {tag}
                   </span>
@@ -263,68 +315,67 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
             )}
 
             {/* Time + Location */}
-            <div className="flex flex-wrap items-start gap-6">
+            <div className="flex flex-wrap items-start gap-3">
               {/* Time */}
-              <div className="flex items-center gap-2.5">
-                <Calendar className="h-10 w-10 shrink-0 stroke-[#1E1E1E]" strokeWidth={2} />
-                <div className="flex flex-col gap-1">
-                  <span className="text-[1.1rem] font-medium text-black">{fullData.date}</span>
-                  <span className="text-[0.95rem] font-medium text-[#4F4F4F]">{fullData.time}</span>
+              <div className="flex items-center gap-3 rounded-2xl border border-black/6 bg-white px-4 py-3 shadow-sm">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100">
+                  <Calendar className="h-4.5 w-4.5 stroke-[#1E1E1E]" strokeWidth={2} />
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[0.9rem] font-semibold leading-tight text-black">{fullData.date}</span>
+                  <span className="text-[0.8rem] font-medium leading-tight text-stone-500">{fullData.time}</span>
                 </div>
               </div>
 
               {/* Location */}
-              <div className="flex items-center gap-2.5">
-                <MapPin className="h-10 w-10 shrink-0 stroke-[#1E1E1E]" strokeWidth={2} />
-                <div className="flex flex-col gap-1">
-                  <span className="text-[1.1rem] font-medium text-black">{street}</span>
-                  <span className="text-[0.95rem] font-medium text-[#4F4F4F]">{cityState}</span>
+              <div className="flex items-center gap-3 rounded-2xl border border-black/6 bg-white px-4 py-3 shadow-sm">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100">
+                  <MapPin className="h-4.5 w-4.5 stroke-[#1E1E1E]" strokeWidth={2} />
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[0.9rem] font-semibold leading-tight text-black">{street}</span>
+                  <span className="text-[0.8rem] font-medium leading-tight text-stone-500">{cityState}</span>
                 </div>
               </div>
             </div>
 
             {/* About Event */}
             {description && (
-              <div className="flex flex-col gap-2">
-                <p className="text-[1.1rem] font-bold text-[#707070]">About Event</p>
-                <p className="text-[1rem] font-medium leading-7 text-black">{description}</p>
+              <div className="flex flex-col gap-3 rounded-2xl border border-black/6 bg-white p-5 shadow-sm">
+                <p className="text-[0.7rem] font-bold uppercase tracking-widest text-stone-400">About this event</p>
+                <p className="text-[0.95rem] font-normal leading-[1.75] text-stone-700">{description}</p>
               </div>
             )}
 
             {/* Organized By */}
-            <div className="flex flex-col gap-2">
-              <p className="text-[1.1rem] font-bold text-[#707070]">Organized By</p>
-              <div className="flex items-center justify-between">
-                <span className="text-[1.1rem] font-medium text-black">TappedIn Team</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    aria-label="Instagram"
-                    className="rounded-full p-1 transition hover:bg-stone-100"
-                  >
-                    <Share2 className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Email"
-                    className="rounded-full p-1 transition hover:bg-stone-100"
-                  >
-                    <Mail className="h-9 w-9 stroke-[#1E1E1E]" strokeWidth={2} />
-                  </button>
-                </div>
+            <div className="flex items-center justify-between rounded-2xl border border-black/6 bg-white px-5 py-4 shadow-sm">
+              <div className="flex flex-col gap-0.5">
+                <p className="text-[0.7rem] font-bold uppercase tracking-widest text-stone-400">Organized by</p>
+                <span className="text-[0.95rem] font-semibold text-black">TappedIn Team</span>
               </div>
-            </div>
-
-            {/* Recommended Events placeholder */}
-            <div className="mt-2">
-              <p className="text-xl font-medium text-black">Recommended Events:</p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Share"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-black/6 bg-stone-50 text-stone-600 shadow-sm transition hover:bg-stone-100"
+                >
+                  <Share2 className="h-4 w-4" strokeWidth={2} />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Email"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-black/6 bg-stone-50 text-stone-600 shadow-sm transition hover:bg-stone-100"
+                >
+                  <Mail className="h-4 w-4" strokeWidth={2} />
+                </button>
+              </div>
             </div>
           </div>
 
           {/* ── Right: Images + Ticket ── */}
-          <div className="flex w-full flex-col gap-5 md:w-[340px] md:shrink-0">
-            {/* Main image */}
-            <div className="relative aspect-[4/3] overflow-hidden rounded-[14px] bg-stone-200">
+          <div className="flex w-full flex-col gap-4 md:w-85 md:shrink-0">
+            {/* Main image — gradient overlay is a flagged wrapper div */}
+            <div className="relative aspect-4/3 overflow-hidden rounded-2xl bg-stone-200 shadow-[0_4px_24px_rgba(0,0,0,0.12)]">
               {fullData.imageUrl && (
                 <img
                   src={fullData.imageUrl}
@@ -332,47 +383,29 @@ export default function EventOverlay({ event, onClose }: EventOverlayProps) {
                   className="h-full w-full object-cover"
                 />
               )}
-              {/* Carousel arrow */}
-              <div className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/80">
-                <svg width="9" height="14" viewBox="0 0 9 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path fillRule="evenodd" clipRule="evenodd" d="M0.324 13.683C-0.108 13.251-0.108 12.551 0.324 12.119L5.44 7.003 0.324 1.888C-0.108 1.456-0.108 0.756 0.324 0.324 0.756-0.108 1.456-0.108 1.888 0.324L7.785 6.221C8.217 6.653 8.217 7.353 7.785 7.785L1.888 13.683C1.456 14.115 0.756 14.115 0.324 13.683Z" fill="black" />
-                </svg>
-              </div>
-              {/* Dots */}
-              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1">
-                <span className="h-1 w-1 rounded-full bg-[rgba(60,60,67,0.60)]" />
-                <span className="h-1 w-1 rounded-full bg-[rgba(60,60,67,0.18)]" />
-              </div>
+              {/* gradient overlay: adds cinematic depth to the event image */}
+              <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/40 via-transparent to-transparent" />
             </div>
 
-            {/* Secondary image */}
-            <div className="relative aspect-[4/3] overflow-hidden rounded-[14px] bg-stone-200">
-              {fullData.imageUrl && (
-                <img
-                  src={fullData.imageUrl}
-                  alt={fullData.name}
-                  className="h-full w-full object-cover"
-                />
-              )}
-              {/* Expand icon */}
-              <div className="absolute right-3 top-3">
-                <svg width="21" height="21" viewBox="0 0 21 21" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M13.125 2.625H18.375M18.375 2.625V7.875M18.375 2.625L12.25 8.75M7.875 18.375H2.625M2.625 18.375V13.125M2.625 18.375L8.75 12.25" stroke="#1E1E1E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </div>
-            </div>
+            <EventLocationMap
+              key={String(fullData.id ?? fullData.address)}
+              address={fullData.address}
+              coords={mapCoords}
+            />
 
             {/* Price + CTA */}
-            <div className="flex items-center justify-between">
-              <div className="flex flex-col gap-1">
-                <span className="text-[1.1rem] font-medium text-black">Price</span>
-                <span className="text-[0.95rem] font-medium text-black">From 10.50$</span>
+            <div className="flex flex-col gap-3 rounded-2xl border border-black/6 bg-white p-4 shadow-sm">
+              <div className="flex items-baseline justify-between">
+                <span className="text-[0.7rem] font-bold uppercase tracking-widest text-stone-400">Price</span>
+                <span className="text-[1.25rem] font-bold tracking-tight text-black">
+                  {fullData.cost === undefined ? '—' : formatPrice(fullData.cost)}
+                </span>
               </div>
               <button
                 type="button"
-                className="rounded-full bg-[#868686] px-7 py-3 text-[1rem] font-bold text-white transition hover:bg-[#666]"
+                className="w-full rounded-xl bg-black py-3.5 text-[0.9rem] font-bold tracking-wide text-white shadow-[0_4px_16px_rgba(0,0,0,0.2)] transition hover:bg-stone-800 hover:shadow-[0_8px_24px_rgba(0,0,0,0.28)] active:scale-[0.98]"
               >
-                GET TICKETS
+                Get Tickets
               </button>
             </div>
           </div>

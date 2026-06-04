@@ -218,6 +218,24 @@ export async function fetchPopularEvents(): Promise<DbEvent[]> {
   return (data?.events ?? []).map((e, i) => hydratedToDbEvent(e, i))
 }
 
+/**
+ * Fetches events scheduled for the current LA calendar date from GET
+ * /agent/happening-today. Any hour today (past, current, future) qualifies.
+ */
+export async function fetchHappeningTodayEvents(): Promise<DbEvent[]> {
+  const { data } = await api.get<{ events: HydratedEvent[] }>('/agent/happening-today')
+  return (data?.events ?? []).map((e, i) => hydratedToDbEvent(e, i))
+}
+
+/**
+ * Fetches the most recently added upcoming events from GET /agent/recently-posted,
+ * newest-first by created_at.
+ */
+export async function fetchRecentlyPostedEvents(): Promise<DbEvent[]> {
+  const { data } = await api.get<{ events: HydratedEvent[] }>('/agent/recently-posted')
+  return (data?.events ?? []).map((e, i) => hydratedToDbEvent(e, i))
+}
+
 export async function fetchAllEvents(limit = 60): Promise<DbEvent[]> {
   const { data, error } = await supabase
     .from('events')

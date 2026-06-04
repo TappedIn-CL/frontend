@@ -54,37 +54,12 @@ type ChatTurn = {
   isLoading?: boolean;
   phase?: string;
   error?: string;
+  // Set on turns produced by the Happening Now button so the toggle-off path
+  // can drop the right turn without depending on the query string.
+  isHappeningNow?: boolean;
 };
 
 type TransitionPhase = "idle" | "docking" | "chat" | "map";
-
-function isCurrentlyInProgress(
-  event: SearchEvent,
-  now: Date = new Date(),
-): boolean {
-  const dateParts = event.date.split("/").map(Number);
-  if (dateParts.length !== 3 || dateParts.some(Number.isNaN)) return false;
-  const [month, day, year] = dateParts;
-  const match = event.time.match(
-    /^\s*(\d{1,2}):(\d{2})\s*(AM|PM)?\s*-\s*(\d{1,2}):(\d{2})\s*(AM|PM)\s*$/i,
-  );
-  if (!match) return false;
-  const [, sh, sm, sMer, eh, em, eMer] = match;
-  const toMinutes = (hStr: string, mStr: string, mer: string): number => {
-    let h = Number(hStr);
-    const m = Number(mStr);
-    const isPM = mer.toUpperCase() === "PM";
-    if (h === 12) h = isPM ? 12 : 0;
-    else if (isPM) h += 12;
-    return h * 60 + m;
-  };
-  const endMin = toMinutes(eh, em, eMer);
-  const startMin = toMinutes(sh, sm, sMer || eMer);
-  const base = new Date(year, month - 1, day, 0, 0, 0, 0);
-  const start = new Date(base.getTime() + startMin * 60_000);
-  const end = new Date(base.getTime() + endMin * 60_000);
-  return now >= start && now <= end;
-}
 
 // ─── mock data ────────────────────────────────────────────────────────────────
 
@@ -550,19 +525,41 @@ function Landing() {
 
   const handleSearchSubmit = () => submitPrompt(query, "search");
 
-  const handleHappeningNowClick = () => {
+  const handleHappeningNowClick = async () => {
     if (!user) { promptSignIn(); return; }
+    // Toggle OFF: drop the most recent happening-now turn so the user returns
+    // to whatever search they had before clicking the button (or the empty
+    // chat if this was their first turn).
+    if (happeningNowActive) {
+      setHappeningNowActive(false);
+      setChatTurns((prev) => {
+        for (let i = prev.length - 1; i >= 0; i--) {
+          if (prev[i].isHappeningNow) return [...prev.slice(0, i), ...prev.slice(i + 1)];
+        }
+        return prev;
+      });
+      return;
+    }
     transitionTimeouts.current.forEach((id) => window.clearTimeout(id));
     transitionTimeouts.current = [];
+    // If the user typed a query before clicking, honor it ("house music" +
+    // Happening Now → house-music events happening now). Otherwise show all
+    // in-progress events. Either way, happeningNow=true forces the time filter.
+    const typed = query.trim();
+    const effectiveQuery = typed || "Events happening now";
     const turnId = Date.now();
     const isFirstTurn = chatTurns.length === 0;
-    const results = searchEvents.filter((event) =>
-      isCurrentlyInProgress(event),
-    );
     setHappeningNowActive(true);
     setChatTurns((prev) => [
       ...prev,
-      { id: turnId, query: "Events happening now", results, isLoading: false },
+      {
+        id: turnId,
+        query: effectiveQuery,
+        results: [],
+        isLoading: true,
+        phase: "Finding events in progress...",
+        isHappeningNow: true,
+      },
     ]);
     if (isFirstTurn) {
       setTransitionPhase("docking");
@@ -575,6 +572,44 @@ function Landing() {
     }
     setQuery("");
     setSelectedChips([]);
+    const { lat, lng } = await requestLocation();
+    await runAgentSearch(
+      {
+        query: effectiveQuery,
+        chips: [],
+        user_lat: lat,
+        user_lng: lng,
+        happeningNow: true,
+      },
+      {
+        onPhase: (phase) =>
+          setChatTurns((prev) =>
+            prev.map((t) => (t.id === turnId ? { ...t, phase } : t)),
+          ),
+        onResults: (results) =>
+          setChatTurns((prev) =>
+            prev.map((t) =>
+              t.id === turnId
+                ? {
+                    ...t,
+                    results: applyRailImages(results),
+                    isLoading: false,
+                    phase: undefined,
+                  }
+                : t,
+            ),
+          ),
+        onError: (message) =>
+          setChatTurns((prev) =>
+            prev.map((t) =>
+              t.id === turnId
+                ? { ...t, isLoading: false, error: message, phase: undefined }
+                : t,
+            ),
+          ),
+      },
+      runMockSearch,
+    );
   };
 
   return (
@@ -697,7 +732,7 @@ function Landing() {
                                 events that feel like a good match.
                               </p>
                               <div className="space-y-2.5">
-                                {turn.results.slice(0, 3).map((event) => (
+                                {turn.results.map((event) => (
                                   <ResultCard
                                     key={event.id}
                                     event={event}

@@ -77,6 +77,9 @@ export type AgentQueryRequest = {
   chips: string[]
   user_lat: number
   user_lng: number
+  // When true, backend swaps the Pinecone filter for a "currently in
+  // progress" window and hydrate enforces start <= now <= effective_end_time.
+  happeningNow?: boolean
   ui_filters?: UIFilters
 }
 
@@ -134,6 +137,7 @@ async function streamAgentQuery(
         chips: request.chips,
         user_lat: request.user_lat,
         user_lng: request.user_lng,
+        happening_now: request.happeningNow ?? false,
         ui_filters: request.ui_filters,
       }),
     })

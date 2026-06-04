@@ -7,7 +7,14 @@ import EventOverlay from '../components/EventOverlay'
 import FloatingOrbs from '../components/FloatingOrbs'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { applyRailImages } from '../lib/categoryEventImages'
-import { fetchAllEvents, fetchForYouEvents, fetchPopularEvents, type DbEvent } from '../services/eventsApi'
+import {
+  fetchAllEvents,
+  fetchForYouEvents,
+  fetchHappeningTodayEvents,
+  fetchPopularEvents,
+  fetchRecentlyPostedEvents,
+  type DbEvent,
+} from '../services/eventsApi'
 import { fetchFriendsGoingMap } from '../services/friendsApi'
 import { useFavorites } from '../context/FavoritesContext'
 import { useAuth } from '../context/AuthContext'
@@ -139,6 +146,8 @@ function Section({
 function ForYou() {
   const [recommendedEvents, setRecommendedEvents] = useState<Card[]>([])
   const [popularEvents, setPopularEvents] = useState<Card[]>([])
+  const [happeningTodayEvents, setHappeningTodayEvents] = useState<Card[]>([])
+  const [recentlyPostedEvents, setRecentlyPostedEvents] = useState<Card[]>([])
   const [allEvents, setAllEvents] = useState<Card[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -159,13 +168,17 @@ function ForYou() {
     Promise.all([
       fetchForYouEvents(),
       fetchPopularEvents(),
+      fetchHappeningTodayEvents(),
+      fetchRecentlyPostedEvents(),
       fetchAllEvents(),
       fetchFriendsGoingMap().catch(() => new Map()),
     ])
-      .then(([recommended, popular, all, friendsMap]) => {
+      .then(([recommended, popular, happeningToday, recentlyPosted, all, friendsMap]) => {
         const enrich = (e: DbEvent): DbEvent => ({ ...e, friendsGoing: friendsMap.get(String(e.id)) ?? [] })
         setRecommendedEvents(recommended.map(enrich))
         setPopularEvents(popular.map(enrich))
+        setHappeningTodayEvents(happeningToday.map(enrich))
+        setRecentlyPostedEvents(recentlyPosted.map(enrich))
         setAllEvents(all.map(enrich))
       })
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load events'))
@@ -180,7 +193,14 @@ function ForYou() {
       )
 
     return [
-      { title: 'Happening Now', cards: applyRailImages(chunk(0)) },
+      {
+        title: 'Happening Now',
+        cards: applyRailImages(
+          happeningTodayEvents.length > 0
+            ? happeningTodayEvents.slice(0, MAX_EVENTS_PER_ROW)
+            : chunk(0),
+        ),
+      },
       {
         title: 'Recommended for you',
         cards: applyRailImages(
@@ -189,7 +209,11 @@ function ForYou() {
       },
       {
         title: 'Recently Posted Events',
-        cards: applyRailImages(chunk(Math.floor(allEvents.length / 3))),
+        cards: applyRailImages(
+          recentlyPostedEvents.length > 0
+            ? recentlyPostedEvents.slice(0, MAX_EVENTS_PER_ROW)
+            : chunk(Math.floor(allEvents.length / 3)),
+        ),
       },
       {
         title: 'Popular Events In Los Angeles',
@@ -200,7 +224,7 @@ function ForYou() {
         ),
       },
     ]
-  }, [allEvents, recommendedEvents, popularEvents])
+  }, [allEvents, recommendedEvents, popularEvents, happeningTodayEvents, recentlyPostedEvents])
 
   if (loading) {
     return (
